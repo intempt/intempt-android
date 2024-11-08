@@ -21,9 +21,7 @@ internal open class ConsentEvent(
 
     override fun toFormated(): Map<String, Any?> {
         val map = mutableMapOf<String, Any>()
-//        map["sessionId"] = sessionId
-//        map["eventId"] = eventId
-//        map["pageId"] = pageId
+
         map["profileId"] = profileId
         map["timestamp"] = timestamp
         map["sourceId"] = sourceId
