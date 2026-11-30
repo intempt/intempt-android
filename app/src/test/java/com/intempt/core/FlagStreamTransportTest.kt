@@ -112,7 +112,7 @@ class FlagStreamTransportTest {
     @Test
     fun `the stream keeps reads in memory and a change event sends the next read to the server`() =
         runBlocking<Unit> {
-            val flags = flagsServiceAt("http://127.0.0.1:${socket.localPort}/v1/o/projects/p/flags")
+            val flags = flagsServiceAt("http://127.0.0.1:${socket.localPort}")
 
             flags.detail("k", FlagContext(), false)
             assertTrue(streamOpen.await(5, TimeUnit.SECONDS))

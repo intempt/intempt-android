@@ -21,10 +21,12 @@ frozen in `intempt-swift` #7"*. **It was not frozen and #7 is not authority** â€
 PR settles nothing, and an open one is not precedent either. The 2026-08-15 removal therefore
 stands.
 
-**Ordering, not direction.** The work is not wrong; it is early. `intempt-swift` #8 must land, or a
-dated supersession of the 2026-08-15 decision must be recorded in `SDK-API-CONTRACT.md`, **before**
-this surface merges â€” otherwise the seven SDKs diverge in exactly the way that section exists to
-prevent. By this file's own tie-break rule, until then this file is the bug.
+**Ordering, superseded.** This file used to require that `intempt-swift` #8 land, or that a dated
+supersession of the 2026-08-15 decision be recorded in `SDK-API-CONTRACT.md`, before this surface
+merged. SDK-ALIGN (Beso 2026-11-27, D13/D20) is that supersession: it ruled the flag surface in for
+every SDK and replaced the 2026-08-15 removal. It is recorded here, and the matching line in
+`SDK-API-CONTRACT.md` is added by `intempt-swift` PR #44; until that merges, the contract file still
+shows the removal and this file is the one that is current. The supersession is not waiting on #8.
 
 **Superseded in part by ruling R1 (Beso 2026-11-13):** `variationDetail`, `FlagDetail`,
 `FlagReason`, `disableExposure` and `onFlagError` are public in every SDK, and the instance flag

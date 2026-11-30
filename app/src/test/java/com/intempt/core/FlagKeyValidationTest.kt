@@ -30,7 +30,7 @@ class FlagKeyValidationTest {
     @Test
     fun `a key outside the server's pattern returns the default and sends nothing`(): Unit =
         runBlocking {
-            val flags = flagsServiceAt(server.flagsBase)
+            val flags = flagsServiceAt(server.apiRoot)
             for (key in listOf("", "a.b", "a b", "a/b", "ключ")) {
                 val detail = flags.detail(key, FlagContext(), "fallback")
                 assertEquals(key, "fallback", detail.value)
@@ -43,7 +43,7 @@ class FlagKeyValidationTest {
     @Test
     fun `a key inside the pattern is looked up`(): Unit =
         runBlocking {
-            assertEquals("v", flagsServiceAt(server.flagsBase).detail("a_b-1", FlagContext(), "d").value)
+            assertEquals("v", flagsServiceAt(server.apiRoot).detail("a_b-1", FlagContext(), "d").value)
             assertEquals(1, server.bodies.size)
         }
 }

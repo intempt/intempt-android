@@ -21,6 +21,8 @@ under Unreleased.
   audience-service stops serving flags from choose-api, released versions return only the default.
   - A single read posts one key to `/flags/evaluate`, which records the exposure.
     `disableExposure = true` reads `/flags/all` with that one key, which records nothing.
+    An exposed read answered from an entry a `disableExposure` read cached sends its `/flags/expose`
+    once, without waiting for it, so prefetch-then-render still records the exposure.
   - `allFlags` posts `/flags/all`, which records nothing; reading a served key's value from the
     returned map sends `/flags/expose` once for that map. Iterating `values`/`entries` reads every
     value; `keys`, `containsKey` and `size` do not.

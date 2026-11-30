@@ -115,7 +115,10 @@ internal class FlagEvaluator(
         stream.start()
         val id = who.cacheKey(key)
         val fresh = cache.fresh(id, stream.connected, connectedAt)
-        return fresh?.let { typedDetail(it, defaultValue) } ?: fetch(id, key, who, defaultValue, disableExposure)
+        if (fresh == null) return fetch(id, key, who, defaultValue, disableExposure)
+        // A prefetch cached this answer without an exposure; the first exposed read owes it, answered from memory.
+        if (!disableExposure && cache.claimExposure(id)) fresh.variationId?.let { expose(who, key, it) }
+        return typedDetail(fresh, defaultValue)
     }
 
     private suspend fun fetch(
@@ -147,7 +150,12 @@ internal class FlagEvaluator(
             else -> {
                 // Off, killed or not targeted is forgotten, so an outage cannot serve the old value again.
                 if (flag.hasValue) {
-                    cache.remember(id, key, flag, started, trusted && !read.stale)
+                    val fresh = trusted && !read.stale
+                    if (disableExposure) {
+                        cache.rememberUnexposed(id, key, flag, started, fresh)
+                    } else {
+                        cache.remember(id, key, flag, started, fresh)
+                    }
                 } else {
                     cache.forget(id)
                 }

@@ -53,7 +53,7 @@ class ChooseTimeoutTest {
     @Test
     fun `a stalled flags server yields the default within about two seconds`() =
         runBlocking {
-            val flags = flagsServiceAt("http://127.0.0.1:${stalled.localPort}/flags")
+            val flags = flagsServiceAt("http://127.0.0.1:${stalled.localPort}")
 
             val start = System.nanoTime()
             val detail = flags.detail("checkout", FlagContext(), "fallback")

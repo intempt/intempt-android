@@ -656,7 +656,8 @@ object Intempt {
      *
      * Never throws (S11): an invalid key, a failed call, a value of another type than
      * [defaultValue], an unknown flag and an uninitialized SDK all return [defaultValue];
-     * [variationDetail] says which. A returned `null` is a served JSON `null`.
+     * [variationDetail] says which. A served JSON `null` returns [defaultValue]; `null` comes back only
+     * when [defaultValue] is `null`.
      */
     @JvmStatic
     @JvmOverloads
@@ -817,8 +818,8 @@ object Intempt {
     /**
      * Experiments and personalizations (D13: the one `choose()`): the served [Choice]s for [names]
      * and/or [groups], from `/optimization/choose-api`. Any runtime failure, including the 2 s
-     * timeout and an uninitialized SDK, returns an empty list; a malformed name or group throws
-     * [IllegalArgumentException].
+     * timeout, an uninitialized SDK and a context that names no visitor, returns an empty list; a
+     * malformed name or group throws [IllegalArgumentException].
      *
      * Leaving out both [names] and [groups] evaluates, and so EXPOSES, every API-channel experience
      * this person is eligible for; `disableExposure = true` evaluates without recording.
