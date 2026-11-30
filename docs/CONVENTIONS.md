@@ -24,9 +24,10 @@ stands.
 **Ordering, superseded.** This file used to require that `intempt-swift` #8 land, or that a dated
 supersession of the 2026-08-15 decision be recorded in `SDK-API-CONTRACT.md`, before this surface
 merged. SDK-ALIGN (Beso 2026-11-27, D13/D20) is that supersession: it ruled the flag surface in for
-every SDK and replaced the 2026-08-15 removal. It is recorded here, and the matching line in
-`SDK-API-CONTRACT.md` is added by `intempt-swift` PR #44; until that merges, the contract file still
-shows the removal and this file is the one that is current. The supersession is not waiting on #8.
+every SDK and replaced the 2026-08-15 removal. The dated line in `SDK-API-CONTRACT.md` is added by
+`intempt-swift` PR #44, and the contract wins over this file, so merge #44 first. The table above
+describes `intempt-swift` `origin/main` before #44 and stops being true when it merges. The
+supersession is not waiting on #8.
 
 **Superseded in part by ruling R1 (Beso 2026-11-13):** `variationDetail`, `FlagDetail`,
 `FlagReason`, `disableExposure` and `onFlagError` are public in every SDK, and the instance flag
