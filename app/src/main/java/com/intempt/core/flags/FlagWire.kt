@@ -198,9 +198,10 @@ internal fun matchesType(
 }
 
 /**
- * The detail for an answered (or cached) flag. A json read, or any read with a [JsonElement] default,
- * gets the raw element back; every other read gets the unwrapped Kotlin value. A value of the wrong type is
- * TYPE_MISMATCH with the default, never a coercion: `"false"` is truthy almost everywhere.
+ * The detail for an answered (or cached) flag. A read with a [JsonElement] default gets the raw element
+ * back; every other read gets [unwrapFlagValue]'s value (an object or array is still a [JsonElement]).
+ * A value of the wrong type is TYPE_MISMATCH with the default, never a coercion: `"false"` is truthy
+ * almost everywhere.
  */
 internal fun typedDetail(
     flag: RawFlag,
@@ -214,7 +215,7 @@ internal fun typedDetail(
         value == null || value == JsonNull -> detailOf(flag, defaultValue, answered, null)
         expected != null && !matchesType(expected, value, flag.valueType) ->
             detailOf(flag, defaultValue, FlagReason.ERROR, FlagErrorCode.TYPE_MISMATCH)
-        expected == FlagValueType.JSON || defaultValue is JsonElement -> detailOf(flag, value, answered, null)
+        defaultValue is JsonElement -> detailOf(flag, value, answered, null)
         else -> detailOf(flag, unwrapFlagValue(value), answered, null)
     }
 }

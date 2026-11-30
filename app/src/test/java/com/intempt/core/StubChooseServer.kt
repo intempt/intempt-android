@@ -18,7 +18,7 @@ internal class StubChooseServer(private vararg val answers: Pair<Int, String>) :
     val bodies = CopyOnWriteArrayList<String>()
     val paths = CopyOnWriteArrayList<String>()
     val url: String get() = "http://127.0.0.1:${socket.localPort}/choose"
-    val flagsBase: String get() = "http://127.0.0.1:${socket.localPort}/v1/o/projects/p/flags"
+    val apiRoot: String get() = "http://127.0.0.1:${socket.localPort}"
 
     init {
         thread(isDaemon = true) {

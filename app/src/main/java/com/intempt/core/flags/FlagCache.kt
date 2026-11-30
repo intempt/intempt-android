@@ -24,6 +24,7 @@ internal class FlagCache(
         val at: Long,
         val started: Long,
         val trusted: Boolean,
+        var exposed: Boolean,
     )
 
     /** A read in flight. A drop that lands mid-request marks it, so its answer is not trusted as fresh. */
@@ -72,11 +73,37 @@ internal class FlagCache(
         flag: RawFlag,
         started: Long,
         trusted: Boolean,
+    ) = store(id, Entry(key, flag, clock(), started, trusted, exposed = true))
+
+    /** As [remember], for a read that sent no exposure: [claimExposure] hands that exposure out once. */
+    fun rememberUnexposed(
+        id: String,
+        key: String,
+        flag: RawFlag,
+        started: Long,
+        trusted: Boolean,
+    ) = store(id, Entry(key, flag, clock(), started, trusted, exposed = false))
+
+    private fun store(
+        id: String,
+        entry: Entry,
     ) = synchronized(lock) {
         entries.remove(id)
-        entries[id] = Entry(key, flag, clock(), started, trusted)
+        entries[id] = entry
         if (entries.size > max) entries.remove(entries.keys.first())
     }
+
+    /** True once per entry that was cached by a read which sent no exposure: the caller owes it. */
+    fun claimExposure(id: String): Boolean =
+        synchronized(lock) {
+            val entry = entries[id]
+            if (entry == null || entry.exposed) {
+                false
+            } else {
+                entry.exposed = true
+                true
+            }
+        }
 
     fun forget(id: String) {
         synchronized(lock) { entries.remove(id) }

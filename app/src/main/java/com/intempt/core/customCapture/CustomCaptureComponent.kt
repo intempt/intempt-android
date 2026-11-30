@@ -24,6 +24,7 @@ import com.intempt.core.services.StorageManagerService
 import com.intempt.core.services.UtilsService
 import com.intempt.core.services.eventPool.EventPoolManagerService
 import com.intempt.core.types.Choice
+import com.intempt.core.types.ChooseResult
 import com.intempt.core.types.ConsentAction
 import com.intempt.core.types.Constants
 import com.intempt.core.types.DefaultConfigs
@@ -431,7 +432,7 @@ internal class CustomCaptureComponent
         /**
          * Experiments and personalizations (D13: one `choose()`) over choose-api, bounded by the 2 s
          * flag timeout (D19). A runtime failure resolves to no choices after one log line, which is
-         * what an unserved experiment looks like anyway; only a malformed call throws.
+         * what an unserved experiment looks like anyway; only a malformed `names`/`groups` entry throws.
          */
         suspend fun choose(
             context: FlagContext,
@@ -441,10 +442,17 @@ internal class CustomCaptureComponent
         ): List<Choice> {
             requireChooseNames("names", names)
             requireChooseNames("groups", groups)
-            require(!context.userId.isNullOrBlank() || config.sourceId.isNotBlank()) {
-                "choose: context needs either userId, or profileId together with a sourceId configured on the client"
+            if (context.userId.isNullOrBlank() && config.sourceId.isBlank()) {
+                srv.logger.warn(
+                    "choose: context needs either userId, or profileId together with a sourceId configured " +
+                        "on the client; returning no choices",
+                )
+                return emptyList()
             }
-            val result = eventPool.choose(context, names, groups, recordExposure = !disableExposure)
+            return choicesOf(eventPool.choose(context, names, groups, recordExposure = !disableExposure))
+        }
+
+        private fun choicesOf(result: ChooseResult): List<Choice> {
             result.error?.let { error ->
                 val line = "choose: request failed (${error.kind.wireName} ${error.status ?: ""}), returning no choices"
                 if (error.kind == FlagErrorKind.AUTH) srv.logger.error(line) else srv.logger.warn(line)

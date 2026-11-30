@@ -277,6 +277,23 @@ class FlagWireTest {
         assertEquals(1.5, typedDetail(flag("""{"key":"k","value":1.5}"""), 0.0).value)
     }
 
+    @Test
+    fun `a served JSON null returns the default, so null comes back only for a null default`() {
+        assertEquals("d", typedDetail(flag("""{"key":"k","value":null}"""), "d").value)
+        assertEquals(7.0, typedDetail(flag("""{"key":"k"}"""), 7.0).value)
+        assertNull(typedDetail(flag("""{"key":"k","value":null}"""), null).value)
+    }
+
+    @Test
+    fun `a Map or List default is typed json but unwraps a served scalar like any other non-JsonElement default`() {
+        assertEquals("x", typedDetail(flag("""{"key":"k","value":"x","valueType":"json"}"""), mapOf("a" to 1)).value)
+        assertEquals(5L, typedDetail(flag("""{"key":"k","value":5,"valueType":"json"}"""), listOf(1)).value)
+        assertEquals(
+            Json.parseToJsonElement("""{"a":1}"""),
+            typedDetail(flag("""{"key":"k","value":{"a":1},"valueType":"json"}"""), mapOf("a" to 1)).value,
+        )
+    }
+
     // Beso ruling 2026-11-27: jsonVariation types by the default's JSON kind, as Node's expectedType.
     @Test
     fun `a json scalar default names its own type and a JsonNull default names none`() {

@@ -148,13 +148,15 @@ class ChooseApiTest {
     }
 
     @Test
-    fun `no source and no userId is not an identity`() {
-        val c = component(200 to """{"choices":[]}""", sourceId = "")
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { c.choose(FlagContext(), null, null, false) }
+    fun `no source and no userId returns no choices with a warning and sends nothing`() =
+        runBlocking<Unit> {
+            val c = component(200 to """{"choices":[]}""", sourceId = "")
+            assertTrue(c.choose(FlagContext(), null, null, false).isEmpty())
+            assertTrue(server!!.bodies.isEmpty())
+            verify(logger).warn(argThat<String> { contains("choose") && contains("userId") })
+
+            c.choose(FlagContext(userId = "u"), null, null, false)
+            assertEquals(1, server!!.bodies.size)
+            verify(logger, never()).error(argThat<String> { contains("choose") })
         }
-        runBlocking { c.choose(FlagContext(userId = "u"), null, null, false) }
-        assertEquals(1, server!!.bodies.size)
-        verify(logger, never()).error(argThat<String> { contains("choose") })
-    }
 }

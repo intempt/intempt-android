@@ -162,7 +162,7 @@ class ConfigManagerService
             get() = "$apiUrl/v1/${_organizationId}/projects/${_projectId}/optimization/choose-api"
 
         /** `/flags/evaluate`, `/all`, `/expose` and `/stream` (audience-service `OptimizationChooserRoutes`). */
-        fun flagsUrl(route: String): String = "$apiUrl/v1/${_organizationId}/projects/${_projectId}/flags/$route"
+        fun flagsUrl(route: String): String = flagsRouteUrl(apiUrl, _organizationId, _projectId, route)
 
         val pushNotificationWebhookUrl: String
             get() = "$apiUrl/webhooks/events/push-notification"
@@ -317,3 +317,10 @@ class ConfigManagerService
             }
         }
     }
+
+internal fun flagsRouteUrl(
+    apiUrl: String,
+    organizationId: String,
+    projectId: String,
+    route: String,
+): String = "$apiUrl/v1/$organizationId/projects/$projectId/flags/$route"

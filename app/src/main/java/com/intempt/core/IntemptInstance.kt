@@ -261,7 +261,8 @@ class IntemptInstance internal constructor(
      *
      * Never throws (S11): a key outside `^[a-zA-Z0-9_-]+$`, a failed call, a value of another type
      * than [defaultValue] or an unknown flag all return [defaultValue]; [variationDetail] says which.
-     * A null [defaultValue] accepts a value of any type. A returned `null` is a served JSON `null`.
+     * A null [defaultValue] accepts a value of any type. A served JSON `null`
+     * returns [defaultValue]; `null` comes back only when [defaultValue] is `null`.
      */
     @JvmOverloads
     suspend fun variation(
@@ -397,7 +398,8 @@ class IntemptInstance internal constructor(
     /**
      * Experiments and personalizations (`/optimization/choose-api`): the served [Choice]s for
      * [names] and/or [groups]. Every runtime failure (network, timeout after 2 s, a non-2xx, a reply
-     * without `choices`) returns an empty list; a malformed name or group throws.
+     * without `choices`) and a context that names no visitor return an empty list; a malformed name
+     * or group throws.
      *
      * Leaving out both [names] and [groups] evaluates, and so EXPOSES, every API-channel experience
      * this person is eligible for. Pass `disableExposure = true` to evaluate without recording.

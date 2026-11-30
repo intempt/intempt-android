@@ -34,7 +34,7 @@ class FlagExposureTest {
 
     private fun serving(vararg answers: Pair<Int, String>): FlagsService {
         val stub = StubChooseServer(*answers).also { server = it }
-        return flagsServiceAt(stub.flagsBase)
+        return flagsServiceAt(stub.apiRoot)
     }
 
     private fun flagPaths(): List<String> = server!!.paths.filter { !it.endsWith("/stream") }

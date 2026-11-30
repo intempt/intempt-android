@@ -13,7 +13,7 @@
 
 ## 1. Public API
 
-19 callable members plus `isInitialized`. **Signatures DID change in 3.0.0:** `initialize` returns `Boolean` rather than `Unit` (a binary break for Java callers), and the `experiment` / `personalization` properties were removed — experiments and personalizations are read with `choose()` since SDK-ALIGN, see §5.
+The members below are the ones this spec tracks; `Intempt` also carries instances, opt-in/out, `flush`, the error listener and push registration (see README.md). **Signatures DID change in 3.0.0:** `initialize` returns `Boolean` rather than `Unit` (a binary break for Java callers), and the `experiment` / `personalization` properties were removed — experiments and personalizations are read with `choose()` since SDK-ALIGN, see §5.
 
 | Member | Signature | Status |
 |---|---|---|
@@ -27,6 +27,10 @@
 `productOrdered` | `(products: List<Map<String, Any>>)` | ✅ |
 `productView` | `(productId)` | ✅ |
 `recommendation` | `suspend (id, quantity, fields, productId?) → JsonObject?` | ✅ |
+`choose` | `suspend (names?, groups?, context, disableExposure) → List<Choice>` | ✨ |
+`variation` / `variationDetail` | `suspend (key, context, defaultValue, disableExposure?)` | ✨ |
+`boolVariation` / `stringVariation` / `numberVariation` / `jsonVariation` | `suspend (key, context, defaultValue, disableExposure?)` | ✨ |
+`allFlags` | `suspend (context) → FlagMap` | ✨ |
 `logOut` | `()` | 🔧 |
 `doNotCaptureText` | `(view: View)` | ✅ |
 `Logging.start` / `.stop` / `.isLoggingEnabled` | 3 members | ✅ |

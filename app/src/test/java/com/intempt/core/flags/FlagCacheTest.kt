@@ -41,6 +41,16 @@ class FlagCacheTest {
     }
 
     @Test
+    fun `an entry cached without an exposure hands out its exposure once`() {
+        cache.rememberUnexposed("id", "a", f("a"), started = now, trusted = true)
+        assertTrue(cache.claimExposure("id"))
+        assertFalse(cache.claimExposure("id"))
+        cache.remember("seen", "b", f("b"), started = now, trusted = true)
+        assertFalse(cache.claimExposure("seen"))
+        assertFalse(cache.claimExposure("absent"))
+    }
+
+    @Test
     fun `an untrusted entry is never fresh but still recalls`() {
         val flag = f("a")
         cache.remember("id", "a", flag, started = now, trusted = false)

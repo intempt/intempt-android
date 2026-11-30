@@ -277,6 +277,38 @@ class FlagEvaluatorTest {
         }
 
     @Test
+    fun `an exposed read after a disableExposure prefetch is served from memory and sends its exposure once`() =
+        runBlocking {
+            flags.detail("x", ctx, false)
+            connect()
+            answer("all", 200, """{"flags":[${served("k", "true")}]}""")
+            flags.detail("k", ctx, false, disableExposure = true)
+            assertEquals(listOf("evaluate", "all"), calls.map { it.route })
+
+            assertEquals(true, flags.detail("k", ctx, false).value)
+            runExposes()
+            assertEquals(listOf("evaluate", "all", "expose"), calls.map { it.route })
+            assertEquals(7L, calls.last().body["variationId"])
+            assertEquals("k", calls.last().body["key"])
+
+            flags.detail("k", ctx, false)
+            runExposes()
+            assertEquals(3, calls.size)
+        }
+
+    @Test
+    fun `a disableExposure read after an exposed read sends no exposure`() =
+        runBlocking {
+            flags.detail("x", ctx, false)
+            connect()
+            answer("evaluate", 200, served("k", "true"))
+            flags.detail("k", ctx, false)
+            flags.detail("k", ctx, false, disableExposure = true)
+            runExposes()
+            assertEquals(listOf("evaluate", "evaluate"), calls.map { it.route })
+        }
+
+    @Test
     fun `a changed key is dropped at once and the next read asks the server`() =
         runBlocking {
             flags.detail("x", ctx, false)

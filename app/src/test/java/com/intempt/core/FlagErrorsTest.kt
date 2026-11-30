@@ -46,14 +46,14 @@ class FlagErrorsTest {
         server?.close()
     }
 
-    private fun component(url: String): FlagsService {
-        val flags = flagsServiceAt(url, logger)
+    private fun component(apiRoot: String): FlagsService {
+        val flags = flagsServiceAt(apiRoot, logger)
         flags.onFlagError = { seen += it }
         return flags
     }
 
     private fun serving(vararg answers: Pair<Int, String>): FlagsService =
-        component(StubChooseServer(*answers).also { server = it }.flagsBase)
+        component(StubChooseServer(*answers).also { server = it }.apiRoot)
 
     @Test
     fun `a rejected key returns the default with reason ERROR and an auth error, and fires the hook`() =
