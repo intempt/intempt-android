@@ -15,43 +15,53 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AttestationTest {
-    private val request = HandshakeRequest(
-        identification = HandshakeRequest.Identification(sourceId = "s", profileId = "p"),
-        sessionId = "sess",
-        device = mapOf("os" to "android"),
-    )
+    private val request =
+        HandshakeRequest(
+            identification = HandshakeRequest.Identification(sourceId = "s", profileId = "p"),
+            sessionId = "sess",
+            device = mapOf("os" to "android"),
+        )
 
     @Test
-    fun `proof is sent as platform and token`() = runTest {
-        val proof = AttestationResolver.resolve(AttestationProvider { "tok" })
-        assertEquals(HandshakeAttestation("android", "tok"), proof)
-        val json = Json.encodeToString(request.copy(attestation = proof))
-        assertTrue(json.contains("\"attestation\":{\"platform\":\"android\",\"token\":\"tok\"}"))
-    }
+    fun `proof is sent as platform and token`() =
+        runTest {
+            val proof = AttestationResolver.resolve(AttestationProvider { "tok" })
+            assertEquals(HandshakeAttestation("android", "tok"), proof)
+            val json = Json.encodeToString(request.copy(attestation = proof))
+            assertTrue(json.contains("\"attestation\":{\"platform\":\"android\",\"token\":\"tok\"}"))
+        }
 
     @Test
-    fun `no provider means the field is omitted, not null`() = runTest {
-        assertNull(AttestationResolver.resolve(null))
-        assertFalse(Json.encodeToString(request).contains("attestation"))
-    }
+    fun `no provider means the field is omitted, not null`() =
+        runTest {
+            assertNull(AttestationResolver.resolve(null))
+            assertFalse(Json.encodeToString(request).contains("attestation"))
+        }
 
     @Test
-    fun `a throwing provider still lets the handshake go out without proof`() = runTest {
-        val proof = AttestationResolver.resolve(AttestationProvider { error("play services missing") })
-        assertNull(proof)
-    }
+    fun `a throwing provider still lets the handshake go out without proof`() =
+        runTest {
+            val proof = AttestationResolver.resolve(AttestationProvider { error("play services missing") })
+            assertNull(proof)
+        }
 
     @Test
-    fun `a provider that hangs is cut off at the timeout`() = runTest {
-        val proof = AttestationResolver.resolve(AttestationProvider {
-            delay(60_000)
-            "late"
-        }, timeoutMs = 100)
-        assertNull(proof)
-    }
+    fun `a provider that hangs is cut off at the timeout`() =
+        runTest {
+            val proof =
+                AttestationResolver.resolve(
+                    AttestationProvider {
+                        delay(60_000)
+                        "late"
+                    },
+                    timeoutMs = 100,
+                )
+            assertNull(proof)
+        }
 
     @Test
-    fun `a blank token counts as no proof`() = runTest {
-        assertNull(AttestationResolver.resolve(AttestationProvider { "  " }))
-    }
+    fun `a blank token counts as no proof`() =
+        runTest {
+            assertNull(AttestationResolver.resolve(AttestationProvider { "  " }))
+        }
 }
