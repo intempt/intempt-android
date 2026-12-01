@@ -178,7 +178,7 @@ class HttpManagerService
                     client.post(url) {
                         contentType(ContentType.Application.Json)
                         setBody(body.toString())
-                        header(HttpHeaders.Authorization, "Basic ${config.token()}")
+                        config.authHeaders().forEach { (name, value) -> header(name, value) }
                         timeout {
                             requestTimeoutMillis = timeoutMs
                             connectTimeoutMillis = timeoutMs
@@ -202,8 +202,6 @@ class HttpManagerService
             timeoutMs: Long?,
         ): HttpResponse? {
             return try {
-                val authHeader = "Basic ${config.token()}"
-
                 // INT-3914: the body is redacted too (userId, email, attributes, captured text); size only.
                 // Redacted. This used to print the full `Authorization: Basic <base64>` value, so
                 // any host app that enabled logging — or called Intempt.Logging.start() — wrote the
@@ -216,7 +214,7 @@ class HttpManagerService
                     POST Request:
                     URL: $url
                     Headers:
-                        Authorization: Basic <redacted>
+                        Authorization: <redacted>
                         Content-Type: $type
                     Body: <redacted, ${body.toString().length} chars>
                     """.trimIndent(),
@@ -226,7 +224,7 @@ class HttpManagerService
                     client.post(url) {
                         contentType(type)
                         setBody(body.toString())
-                        header(HttpHeaders.Authorization, authHeader)
+                        config.authHeaders().forEach { (name, value) -> header(name, value) }
                         // All three, not only the request timeout: the Android engine blocks in
                         // HttpURLConnection.read, which only its socket (read) timeout interrupts.
                         timeoutMs?.let { ms ->
@@ -263,7 +261,7 @@ class HttpManagerService
                     client.post(url) {
                         contentType(type)
                         setBody(body.toString())
-                        header(HttpHeaders.Authorization, "Basic ${config.token()}")
+                        config.authHeaders().forEach { (name, value) -> header(name, value) }
                     }
                 val status = response.status.value
                 logger.log("POST | URL: $url. Status: $status")

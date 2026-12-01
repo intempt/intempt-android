@@ -101,6 +101,19 @@ object Intempt {
     ): Boolean = start(context, credentials, InstanceId.DEFAULT) != null
 
     /**
+     * Starts the `"default"` instance from one per-source [token] (`<header>.<payload>.<signature>`).
+     * Organization, project and source come from its claims and requests carry
+     * `Authorization: Source <token>`. The signature is not verified here.
+     *
+     * @return true when the SDK is running; false, never an exception, on a malformed token.
+     */
+    @JvmStatic
+    fun initialize(
+        context: Context,
+        token: String,
+    ): Boolean = start(context, IntemptCredentials.fromToken(token), InstanceId.DEFAULT) != null
+
+    /**
      * Starts a **named** instance and returns it, or null on failure.
      *
      * Instances are isolated on disk as well as in memory — separate `SharedPreferences`, event
