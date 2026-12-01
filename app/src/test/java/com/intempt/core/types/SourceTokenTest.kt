@@ -141,7 +141,8 @@ class SourceTokenTest {
     fun `the apiKey path is unchanged`() {
         val config = config(IntemptCredentials("id.secret", "org-1", "proj-1", "src-1"))
 
-        assertEquals("Basic ${Base64.encodeToString("id:secret".toByteArray(), Base64.NO_WRAP)}", config.authorization())
+        val expected = "Basic ${Base64.encodeToString("id:secret".toByteArray(), Base64.NO_WRAP)}"
+        assertEquals(expected, config.authorization())
         assertEquals(setOf("Authorization"), config.authHeaders().keys)
         assertTrue(config.appIdHeaders.isEmpty())
         assertNull(IntemptCredentials("id.secret", "o", "p", "s").token)

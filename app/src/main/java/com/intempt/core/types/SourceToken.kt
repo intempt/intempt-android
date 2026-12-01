@@ -1,6 +1,7 @@
 package com.intempt.core.types
 
 import android.util.Base64
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -35,8 +36,10 @@ internal object SourceToken {
             try {
                 val bytes = Base64.decode(segments[PAYLOAD], Base64.URL_SAFE)
                 Json.parseToJsonElement(String(bytes, Charsets.UTF_8))
-            } catch (e: Exception) {
-                throw IllegalArgumentException("token payload is not base64url JSON")
+            } catch (e: IllegalArgumentException) {
+                throw IllegalArgumentException("token payload is not base64url JSON", e)
+            } catch (e: SerializationException) {
+                throw IllegalArgumentException("token payload is not base64url JSON", e)
             }
         require(payload is JsonObject) { "token payload is not a JSON object" }
 
