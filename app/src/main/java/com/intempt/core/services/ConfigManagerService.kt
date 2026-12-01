@@ -16,10 +16,13 @@ import com.intempt.core.types.IntemptConfigs
 import com.intempt.core.types.IntemptCredentials
 import com.intempt.core.types.IntemptOptions
 import com.intempt.core.types.IntemptRuntimeOptions
+import com.intempt.core.types.SourceToken
 import org.json.JSONObject
 import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+
+internal const val APP_ID_HEADER = "X-Intempt-App-Id"
 
 @Singleton
 @InternalIntemptApi
@@ -54,6 +57,9 @@ class ConfigManagerService
 
         @Suppress("ktlint:standard:property-naming")
         private val _apiKey: String
+
+        @Suppress("ktlint:standard:property-naming")
+        private val _sourceToken: String?
 
         @Suppress("ktlint:standard:property-naming")
         private val _sourceId: String
@@ -182,10 +188,14 @@ class ConfigManagerService
             // began deriving geolocation server-side: a React Native app has no asset file to edit,
             // so useIpAddressForGeolocation was unreachable from the only place an RN developer
             // configures anything. An option a caller cannot set is not an option.
+            // A token's claims decide org/project/source outright; an unparseable one is already
+            // refused by IntemptCredentials.problems() before this service is built.
+            val tokenClaims = runtimeCredentials?.token?.let { runCatching { SourceToken.parse(it) }.getOrNull() }
+            _sourceToken = tokenClaims?.let { runtimeCredentials?.token?.trim() }
             _apiKey = runtimeCredentials?.apiKey ?: configs?.apiKey ?: ""
-            _sourceId = runtimeCredentials?.sourceId ?: configs?.sourceId ?: ""
-            _organizationId = runtimeCredentials?.organizationId ?: configs?.organizationId ?: ""
-            _projectId = runtimeCredentials?.projectId ?: configs?.projectId ?: ""
+            _sourceId = tokenClaims?.source ?: runtimeCredentials?.sourceId ?: configs?.sourceId ?: ""
+            _organizationId = tokenClaims?.org ?: runtimeCredentials?.organizationId ?: configs?.organizationId ?: ""
+            _projectId = tokenClaims?.project ?: runtimeCredentials?.projectId ?: configs?.projectId ?: ""
 
             autocaptureOptions =
                 AutocaptureOptions(
@@ -226,7 +236,7 @@ class ConfigManagerService
          */
         val isConfigured: Boolean
             get() =
-                _apiKey.isNotBlank() &&
+                (_apiKey.isNotBlank() || _sourceToken != null) &&
                     _sourceId.isNotBlank() &&
                     _organizationId.isNotBlank() &&
                     _projectId.isNotBlank()
@@ -234,11 +244,23 @@ class ConfigManagerService
         /** Names the credentials that are missing, for a log line a customer can act on. */
         internal fun missingCredentials(): List<String> =
             buildList {
-                if (_apiKey.isBlank()) add("apiKey")
+                if (_apiKey.isBlank() && _sourceToken == null) add("apiKey")
                 if (_sourceId.isBlank()) add("sourceId")
                 if (_organizationId.isBlank()) add("organizationId")
                 if (_projectId.isBlank()) add("projectId")
             }
+
+        /**
+         * The app-identity header sent with a token, so the server can tell which mobile app a
+         * source token is used from (contracts.md C-7.2, PROPOSED). Empty on the apiKey path.
+         */
+        val appIdHeaders: Map<String, String>
+            get() = if (_sourceToken != null) mapOf(APP_ID_HEADER to context.packageName) else emptyMap()
+
+        /** `Source <token>` when a token is configured, otherwise the legacy `Basic` value. */
+        fun authorization(): String = _sourceToken?.let { "Source $it" } ?: "Basic ${token()}"
+
+        fun authHeaders(): Map<String, String> = mapOf("Authorization" to authorization()) + appIdHeaders
 
         fun token(): String {
             if (_apiKey.isEmpty()) return ""

@@ -28,6 +28,12 @@ data class IntemptCredentials(
     val organizationId: String,
     val projectId: String,
     val sourceId: String,
+    /**
+     * A per-source token (`<header>.<payload>.<signature>`), sent as `Authorization: Source <token>`.
+     * Internal for the same reason as [apiKey]. Mutually exclusive with [apiKey]; when set,
+     * organizationId, projectId and sourceId come from its claims — build it with [fromToken].
+     */
+    internal val token: String? = null,
 ) {
     /**
      * Validates and returns what is wrong, rather than throwing.
@@ -37,6 +43,19 @@ data class IntemptCredentials(
      * caller can log. Empty means usable.
      */
     fun problems(): List<String> =
+        if (token != null) tokenProblems() else keyProblems()
+
+    private fun tokenProblems(): List<String> =
+        buildList {
+            if (apiKey.isNotBlank()) add("pass either token or apiKey, not both")
+            try {
+                SourceToken.parse(token.orEmpty())
+            } catch (e: IllegalArgumentException) {
+                add("token is malformed: ${e.message}")
+            }
+        }
+
+    private fun keyProblems(): List<String> =
         buildList {
             if (apiKey.isBlank()) add("apiKey is blank")
             if (organizationId.isBlank()) add("organizationId is blank")
@@ -57,6 +76,24 @@ data class IntemptCredentials(
 
     val isValid: Boolean get() = problems().isEmpty()
 
+    companion object {
+        /**
+         * Credentials from one per-source token. A malformed token yields blank ids and a
+         * [problems] entry rather than an exception, so `initialize` keeps reporting by return value.
+         */
+        @JvmStatic
+        fun fromToken(token: String): IntemptCredentials {
+            val claims = runCatching { SourceToken.parse(token) }.getOrNull()
+            return IntemptCredentials(
+                apiKey = "",
+                organizationId = claims?.org.orEmpty(),
+                projectId = claims?.project.orEmpty(),
+                sourceId = claims?.source.orEmpty(),
+                token = token,
+            )
+        }
+    }
+
     /**
      * Redacted. The default `toString` of a data class prints every field, and this one holds a
      * credential — a single log line or crash report would carry it. The old SDK printed the
@@ -65,5 +102,5 @@ data class IntemptCredentials(
      */
     override fun toString(): String =
         "IntemptCredentials(organizationId=$organizationId, projectId=$projectId, " +
-            "sourceId=$sourceId, apiKey=***)"
+            "sourceId=$sourceId, apiKey=***, token=***)"
 }
