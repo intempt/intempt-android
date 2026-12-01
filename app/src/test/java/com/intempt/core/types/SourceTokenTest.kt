@@ -17,14 +17,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], manifest = Config.NONE)
 class SourceTokenTest {
-    private fun b64(json: String) =
-        Base64.encodeToString(json.toByteArray(), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+    private fun b64(json: String) = Base64.encodeToString(json.toByteArray(), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
 
     private fun token(payload: String = """{"org":"org-1","project":"proj-1","source":"123456789012345678"}""") =
-        "${b64("""{"alg":"ES256"}""")}.${b64(payload)}.c2ln"
+        "${b64(
+            """{"alg":"ES256"}""",
+        )}.${b64(payload)}.c2ln"
 
-    private fun config(credentials: IntemptCredentials) =
-        ConfigManagerService(RuntimeEnvironment.getApplication(), credentials)
+    private fun config(credentials: IntemptCredentials) = ConfigManagerService(RuntimeEnvironment.getApplication(), credentials)
 
     @Test
     fun `claims are read from the payload and source stays a string`() {
