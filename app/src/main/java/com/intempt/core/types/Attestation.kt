@@ -46,6 +46,9 @@ data class HandshakeRequest(
 internal object AttestationResolver {
     const val TIMEOUT_MS = 5_000L
 
+    // The provider is app-supplied code (Play Integrity, a test double): any throw must degrade to
+    // "no proof", never reach the handshake. Same boundary shape as PushBridge.
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     suspend fun resolve(
         provider: AttestationProvider?,
         timeoutMs: Long = TIMEOUT_MS,
