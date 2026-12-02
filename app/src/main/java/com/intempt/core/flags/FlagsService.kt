@@ -125,7 +125,7 @@ internal class FlagsService
                 scope.launch {
                     try {
                         http.client.prepareGet(config.flagsUrl(FlagRoute.STREAM)) {
-                            header(HttpHeaders.Authorization, "Basic ${config.token()}")
+                            config.authHeaders().forEach { (name, value) -> header(name, value) }
                             header(HttpHeaders.Accept, "text/event-stream")
                             timeout {
                                 requestTimeoutMillis = HttpTimeout.INFINITE_TIMEOUT_MS
