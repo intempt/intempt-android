@@ -684,6 +684,7 @@ public class DeliveryMessages {
                                     "No Authorization header configured; every batch will 401 and nothing"
                                             + " will be delivered. Check INTEMPT_API_KEY in intempt-config.json.");
                         }
+                        headers.putAll(mConfig.getExtraHeaders());
                         headers.put("Content-Type", "application/json");
 
                         result =
