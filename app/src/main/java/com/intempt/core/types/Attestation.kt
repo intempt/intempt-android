@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
  * takes it as an interface so the app, not the SDK, owns the Play Integrity dependency and its
  * cloud project number.
  */
-interface AttestationProvider {
+fun interface AttestationProvider {
     /** Returns a fresh Play Integrity token. May throw; the SDK treats any failure as "no proof". */
     suspend fun attest(): String
 }
