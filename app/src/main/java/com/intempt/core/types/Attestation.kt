@@ -16,7 +16,9 @@ fun interface AttestationProvider {
 
 /** `attestation` field of the handshake request. */
 @Serializable
-data class HandshakeAttestation(val platform: String, val token: String) {
+internal data class HandshakeAttestation(val platform: String, val token: String) {
+    override fun toString() = "HandshakeAttestation(platform=$platform, token=<redacted>)"
+
     companion object {
         const val ANDROID = "android"
     }
@@ -24,7 +26,7 @@ data class HandshakeAttestation(val platform: String, val token: String) {
 
 /** C-5.2 request body. A null `attestation` is omitted from the JSON, not sent as null. */
 @Serializable
-data class HandshakeRequest(
+internal data class HandshakeRequest(
     val identification: Identification,
     val sessionId: String,
     val device: Map<String, String>,
