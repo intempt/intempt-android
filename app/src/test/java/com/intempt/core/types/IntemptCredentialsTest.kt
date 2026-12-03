@@ -136,4 +136,14 @@ class IntemptCredentialsTest {
         assertEquals(credentials().hashCode(), credentials().hashCode())
         assertFalse(credentials() == credentials(projectId = "other"))
     }
+
+    @Test
+    fun `the four-argument copy of 8_0_0 keeps the token and replaces the other fields`() {
+        val withToken = IntemptCredentials("", "org-1", "proj-1", "src-1", token = "a.b.c")
+
+        val copied = withToken.copy(KEY, "org-2", "proj-2", "src-2")
+
+        assertEquals(IntemptCredentials(KEY, "org-2", "proj-2", "src-2", token = "a.b.c"), copied)
+        assertEquals("a.b.c", copied.token)
+    }
 }

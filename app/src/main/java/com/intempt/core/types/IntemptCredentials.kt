@@ -80,6 +80,19 @@ data class IntemptCredentials
 
         val isValid: Boolean get() = problems().isEmpty()
 
+        /**
+         * The 8.0.0 `copy`. The generated `copy` gained a fifth `token` parameter, which changes its
+         * JVM signature; apps compiled against 8.0.0 call this one and keep linking. Callers that
+         * relied on default arguments compiled to `copy$default`, which cannot be kept — they must
+         * recompile.
+         */
+        fun copy(
+            apiKey: String,
+            organizationId: String,
+            projectId: String,
+            sourceId: String,
+        ): IntemptCredentials = copy(apiKey, organizationId, projectId, sourceId, token)
+
         companion object {
             /**
              * Credentials from one per-source token. A malformed token yields blank ids and a
