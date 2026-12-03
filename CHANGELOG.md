@@ -9,6 +9,22 @@ Only `v2.0.1` is tagged in this repository's history, so entries below it do not
 invent them, the `2.0.1` section records what the tag contains and nothing more. Everything since is
 under Unreleased.
 
+## [8.1.0] - unreleased
+
+### Added
+
+- **Per-source token** (INT-8033). `IntemptCredentials` takes a fifth `token` parameter and
+  `IntemptCredentials.fromToken(token)` builds credentials from one per-source token; requests carry
+  `Authorization: Source <token>` and `X-Intempt-App-Id`. The apiKey path is unchanged, and the
+  four-argument constructor still links (`@JvmOverloads`).
+- A four-argument `IntemptCredentials.copy(apiKey, organizationId, projectId, sourceId)` that keeps
+  the token, so apps compiled against 8.0.0 still link.
+
+### Known edge
+
+- Callers of the 8.0.0 `copy` that relied on default arguments (`copy$default`) get
+  `NoSuchMethodError` and must recompile against 8.1.0.
+
 ## [8.0.0] - unreleased
 
 ### Changed — BREAKING (semver-major)
