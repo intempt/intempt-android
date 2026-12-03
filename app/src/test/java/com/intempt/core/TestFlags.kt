@@ -22,6 +22,7 @@ internal fun flagsServiceAt(
 ): FlagsService {
     val config = mock(ConfigManagerService::class.java)
     `when`(config.token()).thenReturn("c2VjcmV0LWtleQ==")
+    `when`(config.authHeaders()).thenReturn(mapOf("Authorization" to "Basic c2VjcmV0LWtleQ=="))
     `when`(config.certificatePins).thenReturn(emptyList())
     `when`(config.sourceId).thenReturn(sourceId)
     `when`(config.flagsUrl(any())).thenAnswer { "$baseUrl/${it.arguments[0]}" }
