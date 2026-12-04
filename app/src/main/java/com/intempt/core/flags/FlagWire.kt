@@ -96,8 +96,8 @@ internal fun exposeBody(
 ): Map<String, Any> = identity.withSession(identity.request() + mapOf("key" to key, "variationId" to variationId))
 
 /** audience-service `FlagValue`, read field by field: an older or partial answer must not crash. */
-internal class RawFlag(private val obj: JsonObject) {
-    val key: String? get() = obj.string("key")
+internal class RawFlag(internal val obj: JsonObject, private val fallbackKey: String? = null) {
+    val key: String? get() = obj.string("key") ?: fallbackKey
     val value: JsonElement? get() = obj["value"]
     val variationId: Long? get() = obj.number("variationId")?.longOrNull
     val valueType: String? get() = obj.string("valueType")
@@ -111,7 +111,10 @@ private fun JsonObject.string(field: String): String? = (this[field] as? JsonPri
 
 private fun JsonObject.number(field: String): JsonPrimitive? = (this[field] as? JsonPrimitive)?.takeIf { !it.isString }
 
-internal fun rawFlagOf(obj: JsonObject): RawFlag = RawFlag(obj)
+internal fun rawFlagOf(
+    obj: JsonObject,
+    fallbackKey: String? = null,
+): RawFlag = RawFlag(obj, fallbackKey)
 
 private fun parseObject(body: String?): JsonObject? {
     val parsed = body?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() }
