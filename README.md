@@ -86,22 +86,49 @@ regardless of what `AutomaticEventsOptions.versionChanges` is set to. Up to and 
 the token rode the App Install/Upgrade event, which that flag gates and which defaults to off, so
 an app following these steps obtained a token and never registered it. Rotations are
 handled the same way, so a token FCM replaces on its own does not leave the device unreachable.
-The token is carried as the profile attribute `fcm_token_<sourceId>`, which is what a push
+The token is carried as the profile attribute `fcm_token`, which is what a push
 destination resolves — if pushes are not arriving, that attribute on the profile is the thing to
-check first.
+check first. Up to 8.x the attribute was named `fcm_token_<sourceId>`; the SDK no longer knows the
+source id (see [Authentication](#authentication)).
+
+## Authentication
+
+The SDK authenticates with one credential, the **short source token** of your Android source: 24
+lowercase Crockford base32 characters (digits and the letters `a-z` without `i`, `l`, `o`, `u`),
+no dots. Copy it from the source in the Intempt console. API keys, long dotted tokens and the
+organization, project and source ids are no longer accepted.
+
+```kotlin
+Intempt.initialize(context, "0123456789abcdefghjkmnpq")
+```
+
+`initialize` returns `false`, and logs why, when the value is not a short source token. Every
+request carries `Authorization: Source <token>` and `X-Intempt-App-Id` (your application id, sent
+automatically): the gateway checks the application id against the source's allowed apps. The token
+is public by design and ships in your APK; it only lets a listed app send to that one source.
+
+All calls go to the gateway at `apiUrl`:
+
+| Call | Route |
+|---|---|
+| Events (`track`, `identify`, screens, push token, ...) | `POST /v1/track?ip=0\|1` |
+| `choose()`, `variation*`, `allFlags` | `POST /v1/choose` |
+| Exposure of a variant or flag your code read | `POST /v1/expose` (batched, up to 100) |
+| `products()` / recommendation feeds | `POST /v1/feeds/{feedId}/data` |
+| `consent()` | `POST /v1/consents/data` |
+
+No request body carries a source id; the gateway supplies it from the token.
 
 ## Configuration
 
-Create `src/main/assets/intempt-config.json`. The SDK reads it on `initialize()` and will refuse
-to start without valid credentials:
+To keep the token out of code, create `src/main/assets/intempt-config.json` and call
+`Intempt.initialize(context)`. The SDK reads it on `initialize()` and will refuse to start without
+a valid token:
 
 ```json
 {
   "auth": {
-    "INTEMPT_API_KEY": "your-key-id.your-key-secret",
-    "INTEMPT_SOURCE_ID": "your-source-id",
-    "INTEMPT_ORGANIZATION_ID": "your-org",
-    "INTEMPT_PROJECT_ID": "your-project"
+    "INTEMPT_SOURCE_TOKEN": "your-short-source-token"
   },
   "options": {
     "isLoggingEnabled": false,
@@ -131,11 +158,8 @@ Every `options` key is optional; the values above are the defaults.
 | `apiUrl` | string | `https://api.intempt.com` | API base URL for every request — see [Endpoint](#endpoint) |
 | `certificatePins` | string array | `[]` (off) | Opt-in TLS pins for every request — see [Certificate pinning](#certificate-pinning) |
 
-The API key ships inside your APK and is extractable from any installed build. Use a key scoped
-to ingestion only.
-
-`:sample` generates this file at build time from `local.properties` or the environment, so the
-credentials never get committed. See `sample/build.gradle.kts` if you want the same for your app.
+`:sample` generates this file at build time from `local.properties` (`intempt.sourceToken`) or the
+environment (`INTEMPT_SOURCE_TOKEN`), so the token never gets committed. See `sample/build.gradle.kts` if you want the same for your app.
 
 ## Quick Start
 
@@ -336,9 +360,10 @@ must exclude events where `reason` is set**, or it fires on every logout.
 
 ### allFlags
 
-Every feature flag served to this person, as a `FlagMap` (a `Map<String, Any?>`). `/flags/all`
-records nothing; reading a served key's value from the map (`get`, `getOrDefault`, iterating
-`values` or `entries`) sends `/flags/expose` once for that key and map. `keys`, `containsKey`,
+Every feature flag served to this person, as a `FlagMap` (a `Map<String, Any?>`), from the `flags`
+of one `/v1/choose` call. Fetching records nothing; reading a served key's value from the map
+(`get`, `getOrDefault`, iterating `values` or `entries`) queues an exposure for that key through
+`/v1/expose` once per map. `keys`, `containsKey`,
 `size`, `equals` and `toString` record nothing.
 
 ```kotlin
@@ -436,7 +461,7 @@ source IP of the requests it already receives. It defaults to `true`. Set it to 
 
 ```kotlin
 Intempt.initialize(
-    context, credentials, "default",
+    context, token, "default",
     IntemptRuntimeOptions(useIpAddressForGeolocation = false),
 )
 ```
@@ -458,7 +483,7 @@ where it wins over the asset file:
 
 ```kotlin
 Intempt.initialize(
-    context, credentials, "default",
+    context, token, "default",
     IntemptRuntimeOptions(apiUrl = "http://10.0.2.2:8080"),
 )
 ```

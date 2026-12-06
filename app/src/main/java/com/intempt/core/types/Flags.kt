@@ -15,9 +15,9 @@ import kotlinx.serialization.json.longOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 
 /*
- * Shared flag and choose types. Flag evaluation lives in `com.intempt.core.flags` (F33) and reads
- * the `/flags` routes only; `/optimization/choose-api` serves `choose()` (experiments and personalizations)
- * and never a flag (D20, DECISIONS-2026-11-23). Evaluation is remote: there is no local rule engine.
+ * Shared flag and choose types. Flag evaluation lives in `com.intempt.core.flags` (F33). A flag and an
+ * experiment are both served by `POST /v1/choose` (plan.md Decisions 6 Dec items 18, 30); exposure is
+ * reported on read through `POST /v1/expose`. Evaluation is remote: there is no local rule engine.
  */
 
 /**
@@ -67,7 +67,7 @@ enum class FlagErrorCode {
  * **[userId] does NOT preserve assignment across sign-in — it breaks it.** This is stated plainly
  * because an earlier version of this comment promised the opposite. `audience-service`'s
  * `experience/payload/Identification.anonymousId()` returns `userId` whenever one is present and
- * only falls back to `sourceId_profileId` otherwise, and `VariantChooserService.choose()` keys the
+ * only falls back to the source and profile otherwise, and `VariantChooserService.choose()` keys the
  * anonymous assignment on that value. So a caller who supplies [userId] on one call and omits it on
  * the next changes the identifier the service derives on, and the person is re-bucketed mid-session
  * — the exact outcome `EXP-ASSIGN-005` (H) and Sid's 2026-08-24 ruling forbid.
@@ -219,12 +219,11 @@ private fun choicesOf(body: String?): List<JsonObject>? {
 /**
  * Delivers flag errors to the host's `onFlagError` and the log. One per SDK instance.
  *
- * A rejected key (401/403) is logged at error level ONCE per instance, naming the source and never
- * the key material: every later read would fail the same way, and an error per read floods logcat.
+ * A rejected token (401/403) is logged at error level ONCE per instance and never names the token:
+ * every later read would fail the same way, and an error per read floods logcat.
  * Everything else is debug, because the hook is the channel a caller acts on.
  */
 internal class FlagErrorReporter(
-    private val sourceId: () -> String,
     private val logError: (String) -> Unit,
     private val logDebug: (String) -> Unit,
 ) {
@@ -238,10 +237,7 @@ internal class FlagErrorReporter(
         val subject = error.key?.let { "key $it" } ?: "all flags"
         val line = "flag evaluation failed ($what) for $subject; returned the default"
         if (error.kind == FlagErrorKind.AUTH && authLogged.compareAndSet(false, true)) {
-            logError(
-                "$line. The API key for source ${sourceId()} was rejected; " +
-                    "check the credentials passed to initialize()",
-            )
+            logError("$line. The source token was rejected; check the token passed to initialize()")
         } else {
             logDebug(line)
         }
@@ -250,7 +246,7 @@ internal class FlagErrorReporter(
 }
 
 /**
- * The choose-api request body, built from plain values.
+ * The `/v1/choose` request body, built from plain values.
  *
  * Extracted out of `IntemptEventManagerService` so it has no Android dependency and the mutation
  * gate can reach it: every branch below is a null/blank decision that changes what the service is
@@ -258,6 +254,9 @@ internal class FlagErrorReporter(
  *
  * [names] is omitted entirely when null, which is how the service is asked for every key rather
  * than a named subset — sending an empty list would ask for none.
+ *
+ * `exposure` is always `false`: the SDK reports an exposure itself when the app reads the value,
+ * through `/v1/expose` (plan.md item 30), so choose recording one as well would count it twice.
  *
  * [sessionId] is the SDK's current session id (`StorageManagerService.getSessionId()`), sent as a
  * top-level `sessionId` beside `identification` — the optional `ExperienceApiChooseRequest.sessionId`
@@ -269,19 +268,15 @@ internal class FlagErrorReporter(
  * session starts, and an empty string would be stored as a real session key.
  */
 internal fun buildChooseBody(
-    sourceId: String,
     profileId: String?,
     userId: String?,
     names: List<String>?,
     sessionId: String?,
 ): Map<String, Any> {
-    val identification = mutableMapOf<String, Any>()
-    identification["sourceId"] = sourceId
-    identification.putAll(identificationOf(null, profileId, userId))
-
     val map = mutableMapOf<String, Any>()
-    map["identification"] = identification
+    map["identification"] = identificationOf(profileId, userId)
     map["device"] = SDK_DEVICE
+    map["exposure"] = false
     sessionId?.takeIf { it.isNotBlank() }?.let { map["sessionId"] = it }
     names?.let { map["names"] = it }
 
@@ -297,12 +292,10 @@ internal const val SDK_DEVICE = "mobile"
 
 /** choose-api's `Identification` (minus `masterId`), blank values omitted rather than sent empty. */
 internal fun identificationOf(
-    sourceId: String?,
     profileId: String?,
     userId: String?,
 ): Map<String, Any> {
     val identification = mutableMapOf<String, Any>()
-    sourceId?.takeIf { it.isNotBlank() }?.let { identification["sourceId"] = it }
     profileId?.takeIf { it.isNotBlank() }?.let { identification["profileId"] = it }
     userId?.takeIf { it.isNotBlank() }?.let { identification["userId"] = it }
     return identification
@@ -313,16 +306,6 @@ internal fun withGroups(
     body: Map<String, Any>,
     groups: List<String>?,
 ): Map<String, Any> = groups?.let { body + ("groups" to it) } ?: body
-
-/**
- * CONTRACT-R2 §S4 (INT-7456): `exposure: false` asks choose-api to evaluate without recording an
- * exposure. Recording leaves the field OUT rather than sending `true`, so a backend that predates
- * the field, and an SDK that predates it, behave exactly as before.
- */
-internal fun withExposure(
-    body: Map<String, Any?>,
-    recordExposure: Boolean,
-): Map<String, Any?> = if (recordExposure) body else body + ("exposure" to false)
 
 /** JSON to a Kotlin value the caller can branch on, with types preserved. */
 internal fun unwrapFlagValue(element: JsonElement): Any? =

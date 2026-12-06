@@ -19,12 +19,12 @@ import com.intempt.core.services.StorageManagerService
 import com.intempt.core.services.UtilsService
 import com.intempt.core.services.eventPool.EventPoolManagerService
 import com.intempt.core.types.InstanceId
-import com.intempt.core.types.IntemptCredentials
 import com.intempt.core.types.IntemptError
 import com.intempt.core.types.IntemptRuntimeOptions
 import dagger.Component
 import dagger.Module
 import dagger.Provides
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Module(
@@ -35,8 +35,8 @@ import javax.inject.Singleton
 )
 internal class IntemptCoreModule(
     private val consumerContext: Context,
-    /** Null means "read assets/intempt-config.json", which is the pre-3.0 behaviour. */
-    private val runtimeCredentials: IntemptCredentials? = null,
+    /** Null means "read the token from assets/intempt-config.json". */
+    private val runtimeToken: String? = null,
     /**
      * Options supplied at runtime, overriding the asset file per field. Null means the asset file
      * decides everything, which is the pre-3.0 behaviour.
@@ -69,9 +69,10 @@ internal class IntemptCoreModule(
      */
     @Provides
     @Singleton
-    fun provideRuntimeCredentials(): IntemptCredentials? = runtimeCredentials
+    @Named(RUNTIME_TOKEN)
+    fun provideRuntimeToken(): String? = runtimeToken
 
-    /** Nullable for the same reason as [provideRuntimeCredentials]: the binding must exist. */
+    /** Nullable for the same reason as [provideRuntimeToken]: the binding must exist. */
     @Provides
     @Singleton
     fun provideRuntimeOptions(): IntemptRuntimeOptions? = runtimeOptions
@@ -246,3 +247,6 @@ internal interface IntemptCoreComponent {
         fun create(intemptModule: IntemptCoreModule): IntemptCoreComponent
     }
 }
+
+/** Qualifier: InstanceId unboxes to String in release builds, so an unqualified String binding collides. */
+internal const val RUNTIME_TOKEN = "runtimeToken"

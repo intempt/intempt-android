@@ -101,10 +101,7 @@ class CustomCaptureUnitTest {
         """
         {
             "auth": {
-                "INTEMPT_API_KEY": "$FAKE_API_KEY",
-                "INTEMPT_SOURCE_ID": "1430727403234930688",
-                "INTEMPT_ORGANIZATION_ID": "intempt_internal_use_only",
-                "INTEMPT_PROJECT_ID": "intempt_android"
+                "INTEMPT_SOURCE_TOKEN": "$FAKE_SOURCE_TOKEN"
             },
             "options": {
                 "isLoggingEnabled": true,

@@ -6,7 +6,6 @@ import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import com.intempt.core.types.ConsentAction
 import com.intempt.core.types.FeedFields
-import com.intempt.core.types.IntemptCredentials
 import com.intempt.core.types.IntemptRuntimeOptions
 import com.intempt.core.types.IntemptValue
 import com.intempt.core.types.Product
@@ -83,7 +82,7 @@ class IntemptFacadeTest {
      *
      * <p>The whole reason initialize() returns a Boolean is that it used to return Unit and a host
      * app had no way to tell a working SDK from a dead one. Returning true here made that signal a
-     * lie. initialize() now checks that all four credentials were resolved.
+     * lie. initialize() now checks that a valid short token was resolved.
      *
      * <p>There is no assets directory in this module, which is what makes this the real
      * misconfigured-customer case rather than a simulation of one.
@@ -239,7 +238,7 @@ class IntemptFacadeTest {
         val instance =
             Intempt.initialize(
                 context,
-                IntemptCredentials("id.secret", "org", "proj", "src"),
+                FAKE_SOURCE_TOKEN,
                 "bad-api-url",
                 IntemptRuntimeOptions(apiUrl = "http://api.example.com"),
             )
@@ -261,9 +260,8 @@ class IntemptFacadeTest {
      * unconfigured instance reads true, so false here can only come from the bag actually
      * arriving -- the assertion cannot be satisfied by the value that was already there.
      *
-     * Runtime credentials, not an asset, because this module has no assets directory: they
-     * populate the same four fields isConfigured reads, which is what lets an instance start here
-     * at all.
+     * A runtime token, not an asset, because this module has no assets directory: it populates
+     * the field isConfigured reads, which is what lets an instance start here at all.
      */
     @Test
     fun `runtime options reach the config through every hop of initialize`() {
@@ -272,12 +270,12 @@ class IntemptFacadeTest {
         val instance =
             Intempt.initialize(
                 context,
-                IntemptCredentials("id.secret", "org", "proj", "src"),
+                FAKE_SOURCE_TOKEN,
                 "geo-forwarding",
                 IntemptRuntimeOptions(useIpAddressForGeolocation = false),
             )
 
-        assertNotNull("valid runtime credentials must produce an instance without an asset", instance)
+        assertNotNull("a valid runtime token must produce an instance without an asset", instance)
         assertFalse(
             "the option was dropped somewhere between initialize and the config; the instance is " +
                 "running with geolocation on while the caller asked for it off",
@@ -290,18 +288,18 @@ class IntemptFacadeTest {
     }
 
     /**
-     * Runtime credentials are refused before Dagger is touched when they are malformed.
+     * A runtime token that is not a short source token is refused before Dagger is touched.
      *
-     * A key without its `<id>.<secret>` separator used to reach the auth path and throw
-     * IndexOutOfBoundsException from inside it — a typo in a credential crashing the host app.
+     * An API key or a long signed token used to be accepted and then 401 on every call; the
+     * refusal names the problem at initialize instead.
      */
     @Test
-    fun `initialize refuses malformed runtime credentials without throwing`() {
+    fun `initialize refuses a token that is not a short source token without throwing`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
-        assertFalse(Intempt.initialize(context, IntemptCredentials("no-separator", "org", "proj", "src")))
-        assertFalse(Intempt.initialize(context, IntemptCredentials("", "org", "proj", "src")))
-        assertFalse(Intempt.initialize(context, IntemptCredentials("id.secret", "", "proj", "src")))
+        listOf("no-separator", "", "id.secret", "a.b.c", FAKE_SOURCE_TOKEN.uppercase()).forEach {
+            assertFalse("\"$it\" must be refused", Intempt.initialize(context, it))
+        }
         assertFalse(Intempt.isInitialized)
     }
 

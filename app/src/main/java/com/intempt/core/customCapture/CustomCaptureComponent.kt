@@ -315,7 +315,6 @@ internal class CustomCaptureComponent
                                     message,
                                     category,
                                     validUntil,
-                                    config.sourceId,
                                     userId = userId,
                                 ),
                         )
@@ -366,7 +365,7 @@ internal class CustomCaptureComponent
         /**
          * Takes the device token off the profile that is about to be left behind (INT-5964).
          *
-         * The token is a profile attribute, `fcm_token_<sourceId>`, and the rotation only changes
+         * The token is a profile attribute, `fcm_token`, and the rotation only changes
          * which profile later events belong to. Left alone, the previous profile kept the token, so
          * on a shared device every push addressed to the user who logged out still reached whoever
          * used the phone next. The backend clears an attribute on an explicit `""` (a `null` is
@@ -430,7 +429,7 @@ internal class CustomCaptureComponent
         }
 
         /**
-         * Experiments and personalizations (D13: one `choose()`) over choose-api, bounded by the 2 s
+         * Experiments and personalizations (D13: one `choose()`) over `/v1/choose`, bounded by the 2 s
          * flag timeout (D19). A runtime failure resolves to no choices after one log line, which is
          * what an unserved experiment looks like anyway; only a malformed `names`/`groups` entry throws.
          */
@@ -438,18 +437,10 @@ internal class CustomCaptureComponent
             context: FlagContext,
             names: List<String>?,
             groups: List<String>?,
-            disableExposure: Boolean,
         ): List<Choice> {
             requireChooseNames("names", names)
             requireChooseNames("groups", groups)
-            if (context.userId.isNullOrBlank() && config.sourceId.isBlank()) {
-                srv.logger.warn(
-                    "choose: context needs either userId, or profileId together with a sourceId configured " +
-                        "on the client; returning no choices",
-                )
-                return emptyList()
-            }
-            return choicesOf(eventPool.choose(context, names, groups, recordExposure = !disableExposure))
+            return choicesOf(eventPool.choose(context, names, groups))
         }
 
         private fun choicesOf(result: ChooseResult): List<Choice> {

@@ -54,7 +54,7 @@ internal sealed class StorageKeys(val key: String) {
      *
      * Persisted so the registration event fires once per token rather than once per launch. A
      * token is only worth sending when it is new: the platform stores it as the profile attribute
-     * `fcm_token_<sourceId>`, and re-sending the same value changes nothing.
+     * `fcm_token`, and re-sending the same value changes nothing.
      */
     data object LastRegisteredPushToken : StorageKeys("last_registered_push_token")
 }
@@ -70,13 +70,7 @@ internal sealed class IdTypeKeys(val key: String) {
 }
 
 internal sealed class ConfigKeys(val key: String) {
-    data object ApiKey : ConfigKeys("INTEMPT_API_KEY")
-
-    data object SourceId : ConfigKeys("INTEMPT_SOURCE_ID")
-
-    data object OrganizationId : ConfigKeys("INTEMPT_ORGANIZATION_ID")
-
-    data object ProjectId : ConfigKeys("INTEMPT_PROJECT_ID")
+    data object SourceToken : ConfigKeys("INTEMPT_SOURCE_TOKEN")
 
     data object Auth : ConfigKeys("auth")
 

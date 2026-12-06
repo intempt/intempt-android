@@ -67,7 +67,7 @@ class ErrorReporterTest {
     /**
      * No error message may carry key material.
      *
-     * `malformedAPIKey` reports a length rather than the key across every Intempt SDK, because an
+     * No error case quotes the credential across every Intempt SDK, because an
      * error that quotes the credential puts it wherever the error goes — a crash reporter, a
      * support ticket, a screenshot. Asserted on the message rather than assumed from the type,
      * since the type could be given a `key` field tomorrow and nothing else would notice.
@@ -77,8 +77,7 @@ class ErrorReporterTest {
         val secret = "sk-live-9d2f-DO-NOT-PRINT"
         val errors =
             listOf(
-                IntemptError.MalformedApiKey(length = "keyid.$secret".length),
-                IntemptError.MissingConfiguration("apiKey"),
+                IntemptError.MissingConfiguration("sourceToken"),
                 IntemptError.Terminal(401),
                 IntemptError.Retryable(429, 30_000L),
                 IntemptError.Transport("connection reset"),
@@ -96,10 +95,6 @@ class ErrorReporterTest {
             assertFalse("$label leaked the key: ${error.message}", error.message.contains(secret))
             assertFalse("$label leaked the key via toString", "$error".contains(secret))
         }
-
-        // The length still has to be reported, or the case carries no information at all and the
-        // assertion above would pass on an empty message.
-        assertTrue(IntemptError.MalformedApiKey(31).message.contains("31"))
     }
 
     /**

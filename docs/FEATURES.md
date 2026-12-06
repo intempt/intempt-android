@@ -44,9 +44,9 @@ All capture calls are gated on `config.isUserOptIn` and wrapped in `utils.withTr
 
 ## 2. Wire payloads — verified against REST contract and intemptjs
 
-Every event posts to `POST /v1/{org}/projects/{project}/sources/{sourceId}/track` as `{"track":[{"name":…,"payload":[…]}]}`.
+Every event posts to `POST /v1/track?ip=0|1` as `{"track":[{"name":…,"payload":[…]}]}`.
 
-Auth: `Authorization: Basic base64(identifier:secret)` — the canonical form; passes through `LegacyApiKeyTranslatorFilter` untouched.
+Auth: `Authorization: Source <short source token>` plus `X-Intempt-App-Id` (the application id) on every request; the gateway resolves organization, project and source from the token, so no body carries a `sourceId`.
 
 | Call | `type` | Wire fields | vs intemptjs |
 |---|---|---|---|
@@ -55,7 +55,7 @@ Auth: `Authorization: Basic base64(identifier:secret)` — the canonical form; p
 `track` | `track` | `eventId`, `sessionId`, `pageId`, `profileId`, `timestamp`, `data` | **match** |
 `record` | `record` | `eventId`, `sessionId`, `pageId`, `profileId`, `timestamp`, `accountId?`, `userId?`, `accountAttributes?`, `userAttributes?`, `data?` | **match** |
 `productAdd/Ordered/View` | `product` | `eventId`, `sessionId`, `pageId`, `profileId`, `timestamp`, `data:{productId, quantity?}` | **match** |
-`consent` | `consent` | `profileId`, `timestamp`, `sourceId`, `source:"android"`, `validUntil`, `action`, `email?`, `message?`, `category?` | matches; `source` correctly `"android"` vs `"web"` |
+`consent` | `consent` | `profileId`, `timestamp`, `source:"android"`, `validUntil`, `action`, `email?`, `message?`, `category?` | matches; `source` correctly `"android"` vs `"web"` |
 
 **Event-name constants match intemptjs exactly** (`IntemptEventName`): `"Added to cart"`, `"Product ordered"`, `"Product viewed"`.
 
@@ -63,7 +63,7 @@ Auth: `Authorization: Basic base64(identifier:secret)` — the canonical form; p
 
 | Purpose | Endpoint | Batched |
 |---|---|---|
-Event ingestion | `sources/{sourceId}/track` | ✅ yes |
+Event ingestion | `/v1/track` | ✅ yes |
 Consent | `consents/data` | no — sent immediately and persisted in `intempt_consent_audit`, then send-once like events (R3): a 503 / 429 is resent once after `Retry-After` (1–60 s), any other answer drops it, and one that never reached the server waits for the next drain (init, `flush()`, app background, the next consent). Every failure reaches `setErrorListener` as a `DeliveryFailure` |
 Recommendations | `feeds/{id}/data` | n/a |
 Push lifecycle | `webhooks/events/push-notification` | no |
@@ -109,15 +109,17 @@ Journey IDs are `journeys-pipeline`'s own vocabulary (`PipelineOutboxService`, `
 ## 5. Experiments, personalization and flags
 
 Experiments and personalizations are read with `choose(names, groups)`, one call over
-`/optimization/choose-api` returning the served `Choice`s (D13, Beso 2026-11-27). There is no
+`/v1/choose` returning the served `Choice`s (D13, Beso 2026-11-27); each returned choice is reported as an exposure through `/v1/expose` unless `disableExposure` is set. There is no
 visual editor for a native surface: the value is authored as a payload and the integrator writes the
 branch. `ModificationProvider` stays removed.
 
 Feature flags are read with `variation`, the typed `bool/string/number/jsonVariation`,
-`variationDetail` and `allFlags`, over `/flags/evaluate`, `/flags/all`, `/flags/expose` and
-`/flags/stream` only (D20). See `docs/CONVENTIONS.md` for the cache, stream and exposure rules.
+`variationDetail` and `allFlags`. Every read asks `/v1/choose` and takes the flag from the `flags` object of the
+answer (no handshake, stream or local store); the exposure is queued when the app reads the value and leaves in
+batches through `/v1/expose`. The last-known value is served for 24 h when a read times out or fails with a
+network, server or parse error.
 
-Recommendation feeds (`/feeds/{id}/data`) are unaffected.
+Recommendation feeds use `/v1/feeds/{id}/data`; consent uses `/v1/consents/data`.
 
 ---
 
@@ -153,7 +155,7 @@ Semantics ported from `intemptjs/src/shared/queue/requestBatcher.ts` + `requestQ
 Dedicated `consent()` event → `consents/data` | ✅ |
 `doNotCaptureText(view)` — per-view opt-out, 12 supported types | ✅ |
 HTTPS enforced (hardcoded base URL) | ✅ |
-No hardcoded secrets; apiKey loaded from assets at runtime | ✅ |
+No hardcoded secrets; the short source token is passed to `initialize` or read from assets at runtime | ✅ |
 Automatic PII masking — password inputs masked at all three read sites; **every other `EditText` still ships its text verbatim** while `isTextCaptureEnabled` defaults true. Use `doNotCaptureText(view)` per field, or disable text capture. | ✅ |
 `profileId` rotates on `logOut()` — currently restores the same ID (cross-user leak on shared devices) | 🔧 |
 `SCHEDULE_EXACT_ALARM` permission removed (declared, zero usages) | 🔧 |
@@ -168,10 +170,7 @@ Automatic PII masking — password inputs masked at all three read sites; **ever
 ```json
 {
   "auth": {
-    "INTEMPT_API_KEY": "identifier.secret",
-    "INTEMPT_SOURCE_ID": "…",
-    "INTEMPT_ORGANIZATION_ID": "…",
-    "INTEMPT_PROJECT_ID": "…"
+    "INTEMPT_SOURCE_TOKEN": "24-character short source token"
   },
   "options": {
     "isLoggingEnabled": false,
@@ -270,7 +269,7 @@ Or at runtime, which is the only route for a bridge that cannot ship an asset fi
 
 ```kotlin
 Intempt.initialize(
-    context, credentials, "default",
+    context, token, "default",
     IntemptRuntimeOptions(useIpAddressForGeolocation = false),
 )
 ```
