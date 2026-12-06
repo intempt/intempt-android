@@ -151,3 +151,26 @@ class FlagStreamTest {
         assertTrue(stream.connected)
     }
 }
+
+class FlagStreamEventTest {
+    @Test
+    fun `an event other than flags_changed reaches onEvent, flags_changed does not`() {
+        val seen = mutableListOf<Pair<String, String>>()
+        val changes = mutableListOf<List<String>>()
+        var handlers: StreamHandlers? = null
+        val stream =
+            FlagStream(
+                open = { h -> handlers = h; StreamHandle { } },
+                schedule = { _, _ -> Cancellable { } },
+                onChange = { changes += it },
+                onState = { },
+                onEvent = { e, d -> seen += e to d },
+            )
+        stream.start()
+        handlers!!.onOpen()
+        handlers!!.onMessage("assignments", "[]")
+        handlers!!.onMessage("flags_changed", """{"keys":["a"]}""")
+        assertEquals(listOf("assignments" to "[]"), seen)
+        assertEquals(listOf(listOf("a")), changes)
+    }
+}

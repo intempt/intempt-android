@@ -31,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.IOException
+import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -85,13 +86,53 @@ internal class FlagsService
                 warn = { logger.warn(it) },
             )
 
+        // A short token carries no ids, so the per-key `/flags/*` routes cannot be addressed: the mobile
+        // reader preloads through `/v1/handshake` and answers reads from memory (C-5.7).
+        private val mobile: MobileFlagReader? =
+            if (config.isBareToken) {
+                MobileFlagReader(
+                    post = { route, body ->
+                        val response =
+                            http.postChoose(config.mobileUrl(route), JSONObject(body), HttpManagerService.CHOOSE_TIMEOUT_MS)
+                        FlagHttpResponse(response.status, response.body, response.timedOut)
+                    },
+                    identity = { context ->
+                        FlagIdentity(
+                            sourceId = null,
+                            profileId = context.profileId ?: storage.getProfileId(),
+                            userId = context.userId,
+                            sessionId = storage.getSessionId(),
+                        )
+                    },
+                    openStream = { sessionToken, handlers ->
+                        val query = "?token=" + URLEncoder.encode(sessionToken, "UTF-8")
+                        openStream(config.mobileUrl(MobileRoute.STREAM + query), handlers)
+                    },
+                    schedule = { delayMs, action ->
+                        val job =
+                            scope.launch {
+                                delay(delayMs)
+                                action()
+                            }
+                        Cancellable { job.cancel() }
+                    },
+                    launch = { block -> scope.launch { block() } },
+                    reporter = FlagErrorReporter({ "" }, { logger.error(it) }, { logger.debug(it) }),
+                )
+            } else {
+                null
+            }
+
         init {
             // addObserver must run on the main thread; initialize() may be called from any thread.
             Handler(Looper.getMainLooper()).post {
                 runCatching {
                     ProcessLifecycleOwner.get().lifecycle.addObserver(
                         object : DefaultLifecycleObserver {
-                            override fun onStop(owner: LifecycleOwner) = evaluator.pause()
+                            override fun onStop(owner: LifecycleOwner) {
+                                evaluator.pause()
+                                mobile?.pause()
+                            }
                         },
                     )
                 }.onFailure { logger.debug("flags: no process lifecycle, the stream stays open: ${it.message}") }
@@ -109,22 +150,32 @@ internal class FlagsService
             context: FlagContext,
             defaultValue: Any?,
             disableExposure: Boolean = false,
-        ): FlagDetail = evaluator.detail(key, context, defaultValue, disableExposure)
+        ): FlagDetail =
+            mobile?.detail(key, context, defaultValue, disableExposure)
+                ?: evaluator.detail(key, context, defaultValue, disableExposure)
 
-        suspend fun all(context: FlagContext): FlagMap = evaluator.all(context)
+        suspend fun all(context: FlagContext): FlagMap = mobile?.all(context) ?: evaluator.all(context)
 
-        fun forget() = evaluator.forget()
+        fun forget() {
+            evaluator.forget()
+            mobile?.forget()
+        }
 
         /**
          * `/flags/stream` on the shared client, with the request timeout lifted: the client-wide
          * 30 s would cut the stream every 30 s. The socket (read) timeout stays, above the server's
          * 15 s heartbeat, so a silent dead connection is noticed and reconnected.
          */
-        private fun openStream(handlers: StreamHandlers): StreamHandle {
+        private fun openStream(handlers: StreamHandlers): StreamHandle = openStream(config.flagsUrl(FlagRoute.STREAM), handlers)
+
+        private fun openStream(
+            url: String,
+            handlers: StreamHandlers,
+        ): StreamHandle {
             val job =
                 scope.launch {
                     try {
-                        http.client.prepareGet(config.flagsUrl(FlagRoute.STREAM)) {
+                        http.client.prepareGet(url) {
                             config.authHeaders().forEach { (name, value) -> header(name, value) }
                             header(HttpHeaders.Accept, "text/event-stream")
                             timeout {

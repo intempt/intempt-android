@@ -34,6 +34,7 @@ internal class FlagStream(
     private val schedule: (Long, () -> Unit) -> Cancellable,
     private val onChange: (List<String>) -> Unit,
     private val onState: (Boolean) -> Unit,
+    private val onEvent: (event: String, data: String) -> Unit = { _, _ -> },
 ) {
     private val lock = Any()
     private var handle: StreamHandle? = null
@@ -82,7 +83,9 @@ internal class FlagStream(
                     },
                     onMessage = { event, data ->
                         val live = synchronized(lock) { mine == generation }
-                        if (live && event == FLAGS_CHANGED) onChange(keysOfFlagsChanged(data))
+                        if (live) {
+                            if (event == FLAGS_CHANGED) onChange(keysOfFlagsChanged(data)) else onEvent(event, data)
+                        }
                     },
                     onClose = {
                         synchronized(lock) {

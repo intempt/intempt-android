@@ -37,6 +37,8 @@ internal class MobileStore {
 
     fun flag(key: String): RawFlag? = synchronized(lock) { flags[key] }
 
+    fun flags(): Map<String, RawFlag> = synchronized(lock) { flags }
+
     fun segments(): List<String> = synchronized(lock) { segments }
 
     fun apply(
