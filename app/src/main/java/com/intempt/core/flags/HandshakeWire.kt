@@ -8,6 +8,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /*
  * Pure half of the mobile preload (contracts.md C-5.2, C-5.7): the handshake request and answer.
@@ -22,13 +24,16 @@ internal object MobileRoute {
     const val EXPOSE = "/v1/expose"
 }
 
-internal fun handshakeBody(identity: FlagIdentity): Map<String, Any> =
-    identity.withSession(
-        mapOf(
-            "identification" to identificationOf(null, identity.profileId, identity.userId),
-            "device" to SDK_DEVICE,
-        ),
-    )
+internal fun handshakeBody(identity: FlagIdentity): JsonObject =
+    buildJsonObject {
+        put("identification", identificationJson(identity))
+        put("device", SDK_DEVICE)
+        identity.sessionId?.takeIf { it.isNotBlank() }?.let { put("sessionId", it) }
+    }
+
+/** The visitor only: the gateway sets the source from the short token. */
+internal fun identificationJson(identity: FlagIdentity): JsonObject =
+    JsonObject(identificationOf(null, identity.profileId, identity.userId).mapValues { JsonPrimitive(it.value as String) })
 
 /** One experience assignment of the visitor; [name] is the experience key when the server sends it. */
 internal class Assignment(

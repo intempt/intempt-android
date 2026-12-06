@@ -1,7 +1,6 @@
 package com.intempt.core.flags
 
 import com.intempt.core.types.SDK_DEVICE
-import com.intempt.core.types.identificationOf
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -70,10 +69,7 @@ internal fun exposeBatchBody(
     items: List<ExposeItem>,
 ): JsonObject =
     buildJsonObject {
-        put(
-            "identification",
-            JsonObject(identificationOf(null, identity.profileId, identity.userId).mapValues { JsonPrimitive(it.value as String) }),
-        )
+        put("identification", identificationJson(identity))
         put("device", SDK_DEVICE)
         identity.sessionId?.takeIf { it.isNotBlank() }?.let { put("sessionId", it) }
         put(

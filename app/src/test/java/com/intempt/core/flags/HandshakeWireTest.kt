@@ -1,6 +1,6 @@
 package com.intempt.core.flags
 
-import com.intempt.core.types.identificationOf
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -13,8 +13,8 @@ class HandshakeWireTest {
     @Test
     fun `the body carries the visitor, the session and the device, and no source id`() {
         val body = handshakeBody(identity)
-        assertEquals("sess-1", body["sessionId"])
-        assertEquals(identificationOf(null, "prof-1", null), body["identification"])
+        assertEquals("sess-1", body["sessionId"]!!.jsonPrimitive.content)
+        assertEquals("""{"profileId":"prof-1"}""", body["identification"].toString())
         assertTrue(body.containsKey("device"))
     }
 
