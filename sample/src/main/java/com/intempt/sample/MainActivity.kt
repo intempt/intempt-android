@@ -19,7 +19,6 @@ import com.intempt.core.Intempt
 import com.intempt.core.types.AutocaptureOptions
 import com.intempt.core.types.ConsentAction
 import com.intempt.core.types.FlagContext
-import com.intempt.core.types.IntemptCredentials
 import com.intempt.core.types.IntemptValue
 import com.intempt.core.types.Product
 import kotlinx.coroutines.CoroutineScope
@@ -210,11 +209,11 @@ class MainActivity : AppCompatActivity() {
             val second =
                 Intempt.initialize(
                     applicationContext,
-                    IntemptCredentials("demo.secret", "demo-org", "demo-project", "demo-source"),
+                    "0123456789abcdefghjkmnpq",
                     "secondary",
                 )
             if (second == null) {
-                log.append("  second instance refused (expected: demo credentials are not real)\n")
+                log.append("  second instance refused (expected: the demo token names no real source)\n")
             } else {
                 second.track("Second instance event")
                 log.append("  main profileId=${Intempt.getProfileId()}\n")

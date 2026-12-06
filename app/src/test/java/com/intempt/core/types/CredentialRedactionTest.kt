@@ -1,12 +1,11 @@
 package com.intempt.core.types
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * No printing path may emit the ingestion key.
+ * No printing path may emit the source token.
  *
  * Three of the five Intempt SDKs shipped this bug independently — PHP through a `public readonly`
  * property that `print_r` walks, Python through `repr` on its resolved config, Android through the
@@ -20,48 +19,15 @@ import org.junit.Test
  */
 class CredentialRedactionTest {
     private companion object {
-        const val SECRET = "sk-live-3f9c2a-DO-NOT-PRINT"
-        const val KEY = "keyid.$SECRET"
+        const val SECRET = "0123456789abcdefghjkmnpq"
     }
 
     @Test
-    fun `IntemptConfigs never prints the api key`() {
-        val configs =
-            IntemptConfigs(
-                apiKey = KEY,
-                sourceId = "src-1",
-                organizationId = "org-1",
-                projectId = "proj-1",
-            )
+    fun `IntemptConfigs never prints the source token`() {
+        val printed = IntemptConfigs(sourceToken = SECRET).toString()
 
-        val printed = configs.toString()
-
-        assertFalse("the secret reached toString: $printed", printed.contains(SECRET))
-        assertFalse("the whole key reached toString: $printed", printed.contains(KEY))
-        assertTrue("redaction marker missing: $printed", printed.contains("apiKey=***"))
-
-        // The non-secret fields must survive. A toString that redacts by printing nothing is
-        // useless for the debugging it exists for, and would pass the assertions above.
-        assertTrue(printed.contains("src-1"))
-        assertTrue(printed.contains("org-1"))
-        assertTrue(printed.contains("proj-1"))
-    }
-
-    @Test
-    fun `IntemptCredentials never prints the api key`() {
-        val credentials =
-            IntemptCredentials(
-                apiKey = KEY,
-                organizationId = "org-1",
-                projectId = "proj-1",
-                sourceId = "src-1",
-            )
-
-        val printed = credentials.toString()
-
-        assertFalse("the secret reached toString: $printed", printed.contains(SECRET))
-        assertTrue("redaction marker missing: $printed", printed.contains("apiKey=***"))
-        assertTrue(printed.contains("org-1"))
+        assertFalse("the token reached toString: $printed", printed.contains(SECRET))
+        assertTrue("redaction marker missing: $printed", printed.contains("sourceToken=***"))
     }
 
     /**
@@ -71,12 +37,10 @@ class CredentialRedactionTest {
      * `IntemptConfigs` keeps them that way.
      */
     @Test
-    fun `string interpolation does not leak the key`() {
-        val configs = IntemptConfigs(KEY, "src-1", "org-1", "proj-1")
-        val credentials = IntemptCredentials(KEY, "org-1", "proj-1", "src-1")
+    fun `string interpolation does not leak the token`() {
+        val configs = IntemptConfigs(SECRET)
 
         assertFalse("$configs".contains(SECRET))
-        assertFalse("$credentials".contains(SECRET))
     }
 
     /**
@@ -99,9 +63,6 @@ class CredentialRedactionTest {
      * So a new credential accessor cannot reach `main` green, but it takes both. Deleting either
      * one silently reopens the hole — which is why this comment names them rather than leaving the
      * next reader to infer that a passing test here means more than it does.
-     *
-     * The allowance is `IntemptCredentials.getApiKey`, which returns what the caller passed in and
-     * has no secret of the SDK's to leak.
      */
     @Test
     fun `the declared api surface exposes no credential accessor`() {
@@ -112,11 +73,6 @@ class CredentialRedactionTest {
         // than no guard, because it still reports green.
         assertTrue("app.api not found at ${dump.absolutePath}; this guard reads nothing", dump.isFile)
 
-        // Members in app.api are indented under their class, so the enclosing class has to be
-        // tracked to scope the allowance to IntemptCredentials. Matching on the member line alone
-        // would allow a `getApiKey` on any class at all, which is the hole this test exists to
-        // close rather than reproduce.
-        val allowed = "com/intempt/core/types/IntemptCredentials"
         var enclosing = ""
         val offenders = mutableListOf<String>()
 
@@ -126,16 +82,9 @@ class CredentialRedactionTest {
                 return@forEach
             }
             if (!line.contains("public")) return@forEach
-            if (enclosing.contains(allowed)) return@forEach
 
-            // Match the MEMBER NAME, not the whole line, and require it to hand back a String.
-            //
-            // The first version matched anywhere in the line, which made
-            // `IntemptError.MalformedApiKey.copy(I)` an offender — it takes the key's *length* and
-            // leaks nothing, and matched only because its own return type's class name contains
-            // "ApiKey". A guard that cries wolf on a type it was written to bless is a guard
-            // someone deletes. Narrowing to name-plus-return-type keeps
-            // `getAuthorization()Ljava/lang/String;` caught, which is the one that was real.
+            // Match the MEMBER NAME, not the whole line, and require it to hand back a String, so a
+            // type whose class name merely contains "Token" is not an offender.
             val member = line.trim().substringAfter("fun ", "").substringBefore(" ")
             val field = line.trim().substringAfter("field ", "").substringBefore(" ")
             val name = member.ifEmpty { field }
@@ -152,21 +101,5 @@ class CredentialRedactionTest {
             "credential accessors in the declared API:\n${offenders.joinToString("\n")}",
             offenders.isEmpty(),
         )
-    }
-
-    /**
-     * `problems()` names what is wrong with a key without quoting it.
-     *
-     * The contract's third credential rule: an error never carries key material. An SDK that
-     * refuses a malformed key by echoing it puts the key wherever the error goes — a crash
-     * reporter, a support ticket, a screenshot.
-     */
-    @Test
-    fun `a malformed key is reported without quoting it`() {
-        val problems = IntemptCredentials("no-separator-$SECRET", "org-1", "proj-1", "src-1").problems()
-
-        assertEquals(1, problems.size)
-        assertFalse("the rejection message quoted the key: ${problems.first()}", problems.first().contains(SECRET))
-        assertTrue(problems.first().contains("apiKey"))
     }
 }

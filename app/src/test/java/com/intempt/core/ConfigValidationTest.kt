@@ -5,7 +5,6 @@ package com.intempt.core
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.intempt.core.services.ConfigManagerService
-import com.intempt.core.types.IntemptCredentials
 import com.intempt.core.types.IntemptRuntimeOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,7 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The credential checks that stand between a misconfigured app and silent total event loss.
+ * The token checks that stand between a misconfigured app and silent total event loss.
  *
  * There is no assets directory in this module, so every instance built here is the
  * missing-config case — which is the case that matters. A customer who ships without
@@ -39,48 +38,21 @@ class ConfigValidationTest {
         )
     }
 
-    /** The log line has to name what is missing, or a customer cannot act on it. */
     @Test
-    fun `every absent credential is named`() {
-        val missing = config().missingCredentials()
+    fun `a valid short token is configured and authorizes with Source`() {
+        val configured = ConfigManagerService(appContext, FAKE_SOURCE_TOKEN, null)
 
-        assertEquals(
-            "all four credentials are absent when the asset is",
-            listOf("apiKey", "sourceId", "organizationId", "projectId"),
-            missing,
-        )
+        assertTrue(configured.isConfigured)
+        assertEquals("Source $FAKE_SOURCE_TOKEN", configured.authorization())
     }
 
-    /**
-     * With no apiKey there is no Authorization header, and the empty string is the honest answer.
-     * The alternative — a partially built header — would be sent and rejected.
-     */
     @Test
-    fun `no api key yields no token rather than a broken one`() {
-        assertEquals("", config().token())
-    }
-
-    /**
-     * A key with no dot used to reach `val (username, password) = _apiKey.split(".")`, where a
-     * one-element list makes the assignment to `password` throw IndexOutOfBoundsException — from
-     * inside the auth path, on nothing worse than a typo in a config file.
-     *
-     * Exercised through the real accessor by way of the same absent-config instance, then directly
-     * against the split contract, since the field is private and set at construction.
-     */
-    @Test
-    fun `a malformed api key does not throw`() {
-        // The shape the guard checks. If this ever stops holding, token() must still not throw.
-        listOf("", "nodot", ".", "a.", ".b", "a.b.c").forEach { candidate ->
-            val parts = candidate.split(".")
-            val usable = parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()
-            assertFalse("`$candidate` must not be treated as a usable api key", usable)
+    fun `an API key, a long token or a malformed token is not a configured source`() {
+        listOf("id.secret", "a.b.c", "not-a-token", "").forEach {
+            assertFalse("\"$it\" must not read as configured", ConfigManagerService(appContext, it, null).isConfigured)
         }
-
-        // And a well-formed one must be accepted, or the guard is too strict and rejects everything.
-        val good = FAKE_API_KEY.split(".")
-        assertTrue(good.size == 2 && good[0].isNotBlank() && good[1].isNotBlank())
     }
+
     // ------------------------------------------- server-side geolocation flag
 
     /**
@@ -198,32 +170,9 @@ class ConfigValidationTest {
         assertEquals("http://127.0.0.1:8080", configured.apiUrl)
         assertTrue(configured.eventsUrl.startsWith("http://127.0.0.1:8080/v1/"))
         assertTrue(configured.consentUrl.startsWith("http://127.0.0.1:8080/v1/"))
-        assertTrue(configured.optimizationUrl.startsWith("http://127.0.0.1:8080/v1/"))
+        assertTrue(configured.chooseUrl.startsWith("http://127.0.0.1:8080/v1/"))
         assertTrue(configured.pushNotificationWebhookUrl.startsWith("http://127.0.0.1:8080/webhooks/"))
         assertTrue(configured.recommendationUrl("f").startsWith("http://127.0.0.1:8080/v1/"))
-    }
-
-    @Test
-    fun `a bare short token is configured with no ids and tracks through the gateway route`() {
-        val configured =
-            ConfigManagerService(
-                appContext,
-                IntemptCredentials("", "", "", "", token = "k3j4h5g6f7d8s9a0q1w2e3r4"),
-                null,
-            )
-
-        assertTrue(configured.isBareToken)
-        assertTrue(configured.isConfigured)
-        assertTrue(configured.missingCredentials().isEmpty())
-        assertEquals("Source k3j4h5g6f7d8s9a0q1w2e3r4", configured.authorization())
-        assertTrue(configured.eventsUrl.startsWith(configured.apiUrl + "/v1/track?ip="))
-        assertEquals(configured.apiUrl + "/v1/handshake", configured.mobileUrl("/v1/handshake"))
-    }
-
-    @Test
-    fun `a bare token passes credential validation, a dotted malformed one does not`() {
-        assertTrue(IntemptCredentials("", "", "", "", token = "k3j4h5g6f7d8s9a0q1w2e3r4").isValid)
-        assertFalse(IntemptCredentials("", "", "", "", token = "a.b").isValid)
     }
 
     /** INT-5178: an unsafe apiUrl fails construction rather than reaching a request. */

@@ -11,7 +11,7 @@ import org.junit.Test
 
 /** The batched `POST /v1/expose` of C-5.7: 1..100 items, experiences and flags in one call. */
 class ExposeBatcherTest {
-    private val identity = FlagIdentity(null, "prof-1", null, "sess-1")
+    private val identity = FlagIdentity("prof-1", null, "sess-1")
 
     @Test
     fun `the same experience is queued once`() {

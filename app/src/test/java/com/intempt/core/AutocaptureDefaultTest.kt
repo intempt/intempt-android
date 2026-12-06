@@ -23,10 +23,7 @@ class AutocaptureDefaultTest {
             """
             {
                 "auth": {
-                    "INTEMPT_API_KEY": "prefix.secret",
-                    "INTEMPT_SOURCE_ID": "source",
-                    "INTEMPT_ORGANIZATION_ID": "org",
-                    "INTEMPT_PROJECT_ID": "project"
+                    "INTEMPT_SOURCE_TOKEN": "$FAKE_SOURCE_TOKEN"
                 },
                 "options": $options
             }

@@ -70,12 +70,11 @@ class ChooseTimeoutTest {
     fun `a stalled choose server yields no choices within about two seconds`() =
         runBlocking {
             val config = mock(ConfigManagerService::class.java)
-            `when`(config.token()).thenReturn("dG9rZW4=")
-            `when`(config.sourceId).thenReturn("s")
+            `when`(config.authHeaders()).thenReturn(mapOf("Authorization" to "Source $FAKE_SOURCE_TOKEN"))
             `when`(config.certificatePins).thenReturn(emptyList())
-            `when`(config.optimizationUrl).thenReturn("http://127.0.0.1:${stalled.localPort}/choose")
+            `when`(config.chooseUrl).thenReturn("http://127.0.0.1:${stalled.localPort}/choose")
             val events = mock(IntemptEventManagerService::class.java)
-            `when`(events.generateChooseBody(any(), anyOrNull(), anyOrNull())).thenReturn(mapOf("sourceId" to "s"))
+            `when`(events.generateChooseBody(any(), anyOrNull(), anyOrNull())).thenReturn(mapOf("device" to "mobile"))
             val logger = mock(LoggerManagerService::class.java)
             val pool =
                 EventPoolManagerService(
@@ -99,7 +98,7 @@ class ChooseTimeoutTest {
                 )
 
             val start = System.nanoTime()
-            val choices = component.choose(FlagContext(), listOf("hero"), null, disableExposure = false)
+            val choices = component.choose(FlagContext(), listOf("hero"), null)
             val elapsedMs = (System.nanoTime() - start) / 1_000_000
 
             assertTrue(choices.isEmpty())

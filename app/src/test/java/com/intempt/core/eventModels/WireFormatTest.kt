@@ -1,19 +1,11 @@
-// ConfigManagerService is @InternalIntemptApi: the install/upgrade payload scopes its push-token
-// key by sourceId, so asserting that key means holding a config. Opted in at file level rather
-// than per call site, as the production sources that touch the same SPI do.
-@file:OptIn(com.intempt.core.internal.InternalIntemptApi::class)
-
 package com.intempt.core.eventModels
 
-import com.intempt.core.services.ConfigManagerService
 import com.intempt.core.types.AppVisibilityState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.`when`
 
 /**
  * `toFormated()` is the wire contract with api.intempt.com. Every one of these models measured
@@ -403,9 +395,6 @@ class WireFormatTest {
      */
     @Test
     fun `install or upgrade nests its six fields under data and the token under userAttributes`() {
-        val config = mock(ConfigManagerService::class.java)
-        `when`(config.sourceId).thenReturn("src-1")
-
         val formatted =
             InstallOrUpgradeEvent(
                 eventId = EVENT_ID,
@@ -420,7 +409,6 @@ class WireFormatTest {
                 appVisibilityState = AppVisibilityState.Foreground,
                 isUpgrade = true,
                 token = "fcm-token-value",
-                config = config,
             ).toFormated()
 
         assertEnvelope(formatted)
@@ -434,11 +422,10 @@ class WireFormatTest {
         assertEquals(true, data["isUpgrade"])
         assertEquals("data carries exactly the six install/upgrade fields", 6, data.size)
 
-        // The token key is source-scoped, and the suffix is the raw sourceId rather than anything
-        // derived. A host app with two sources must land two separate tokens on one profile; if
-        // this key stops varying they overwrite each other and the older device stops receiving
-        // pushes, with a 200 on every request.
-        assertEquals("fcm-token-value", formatted.userAttributes()["fcm_token_src-1"])
+        // The key carries no source id: the SDK holds only the short token, which resolves to a
+        // source at the gateway. Whether the platform's push destination still reads
+        // `fcm_token_<sourceId>` is an open question for the gateway lane (ASDK-2 report).
+        assertEquals("fcm-token-value", formatted.userAttributes()["fcm_token"])
         assertEquals(1, formatted.userAttributes().size)
 
         assertEquals("envelope plus data plus userAttributes", 7, formatted.size)
@@ -452,9 +439,6 @@ class WireFormatTest {
      */
     @Test
     fun `a missing push token still sends the key, empty`() {
-        val config = mock(ConfigManagerService::class.java)
-        `when`(config.sourceId).thenReturn("src-1")
-
         val formatted =
             InstallOrUpgradeEvent(
                 eventId = EVENT_ID,
@@ -469,12 +453,11 @@ class WireFormatTest {
                 appVisibilityState = AppVisibilityState.Background,
                 isUpgrade = false,
                 token = "",
-                config = config,
             ).toFormated()
 
         val attributes = formatted.userAttributes()
-        assertTrue("the key must be present", attributes.containsKey("fcm_token_src-1"))
-        assertEquals("", attributes["fcm_token_src-1"])
+        assertTrue("the key must be present", attributes.containsKey("fcm_token"))
+        assertEquals("", attributes["fcm_token"])
 
         // -1 is the sentinel for "no stored version", i.e. a first install. It must survive to the
         // wire as -1 rather than being normalised to 0, which is a legitimate version code.

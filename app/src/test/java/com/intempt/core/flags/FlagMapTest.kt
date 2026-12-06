@@ -4,6 +4,10 @@ import com.intempt.core.types.FlagContext
 import com.intempt.core.types.FlagErrorReporter
 import com.intempt.core.types.FlagMap
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -14,58 +18,69 @@ import org.junit.Test
 
 /**
  * The `allFlags` reads a bridge needs (PLAN §7 item 5, Beso option A): `peek`/`snapshot` record
- * nothing, `expose` records once per map and shares that once with `get`. `getOrDefault` is API 24,
+ * nothing, `expose` queues once per map and shares that once with `get`. `getOrDefault` is API 24,
  * so it is covered under Robolectric in `FlagExposureTest`.
  */
 class FlagMapTest {
-    private class Call(val route: String, val body: Map<String, Any>)
+    private val answers = ArrayDeque<FlagHttpResponse>()
+    private val exposeBodies = mutableListOf<JsonObject>()
+    private val timers = mutableListOf<() -> Unit>()
+    private val jobs = mutableListOf<suspend () -> Unit>()
 
-    private val calls = mutableListOf<Call>()
-    private val answers = mutableMapOf<String, ArrayDeque<FlagHttpResponse>>()
-    private val deferred = mutableListOf<suspend () -> Unit>()
+    private val exposures =
+        ExposeQueue(
+            post = { body ->
+                exposeBodies += Json.parseToJsonElement(body) as JsonObject
+                FlagHttpResponse(202, "{}", false)
+            },
+            schedule = { _, action ->
+                timers += action
+                Cancellable {}
+            },
+            launch = { jobs += it },
+        )
 
     private val flags =
-        FlagEvaluator(
-            post = { route, body ->
-                calls += Call(route, body)
-                answers[route]?.removeFirstOrNull() ?: FlagHttpResponse(0, null, false)
-            },
-            identity = { _ -> FlagIdentity("src-1", "prof-1", null, "sess-1") },
-            openStream = { _ -> StreamHandle {} },
-            schedule = { _, _ -> Cancellable {} },
-            launch = { deferred += it },
-            reporter = FlagErrorReporter({ "src-1" }, {}, {}),
+        ChooseFlagReader(
+            choose = { answers.removeFirstOrNull() ?: FlagHttpResponse(0, null, false) },
+            identity = { _ -> FlagIdentity("prof-1", null, "sess-1") },
+            exposures = exposures,
+            reporter = FlagErrorReporter({}, {}),
             warn = {},
             clock = { 0L },
         )
 
     private val ctx = FlagContext()
 
-    private fun answer(
-        route: String,
-        status: Int,
-        body: String,
-    ) {
-        answers.getOrPut(route) { ArrayDeque() }.addLast(FlagHttpResponse(status, body, false))
+    private fun answer(body: String) {
+        answers.addLast(FlagHttpResponse(200, body, false))
     }
 
     private fun served(
         key: String,
         value: String,
-    ) = """{"key":"$key","value":$value,"variationId":7,"reason":"targeted"}"""
+    ) = """"$key":{"value":$value,"variationId":7,"reason":"targeted"}"""
 
-    private fun exposed(): List<Any?> =
+    private fun exposed(): List<String?> =
         runBlocking {
-            val pending = deferred.toList()
-            deferred.clear()
+            val due = timers.toList()
+            timers.clear()
+            due.forEach { it() }
+            val pending = jobs.toList()
+            jobs.clear()
             pending.forEach { it() }
-            calls.filter { it.route == "expose" }.map { it.body["key"] }
+            val items =
+                exposeBodies.flatMap {
+                    (it["exposures"] as JsonArray).map { e -> (e as JsonObject)["key"]?.jsonPrimitive?.content }
+                }
+            exposeBodies.clear()
+            items
         }
 
     @Test
     fun `peek, snapshot and the diagnostic reads record nothing`() =
         runBlocking {
-            answer("all", 200, """{"flags":[${served("a", "1")},${served("b", "2")}]}""")
+            answer("""{"flags":{${served("a", "1")},${served("b", "2")}}}""")
             val all: FlagMap = flags.all(ctx)
             assertEquals(1L, all.peek("a"))
             assertNull(all.peek("zzz"))
@@ -84,7 +99,7 @@ class FlagMapTest {
     @Test
     fun `a snapshot is a fresh copy each time`() =
         runBlocking {
-            answer("all", 200, """{"flags":[${served("a", "1")}]}""")
+            answer("""{"flags":{${served("a", "1")}}}""")
             val all = flags.all(ctx)
             val snapshot = all.snapshot()
             assertNotSame(snapshot, all.snapshot())
@@ -95,13 +110,8 @@ class FlagMapTest {
     fun `expose records a served key once per map, shared with get, and nothing for an unserved key`() =
         runBlocking {
             answer(
-                "all",
-                200,
-                """{"flags":[${served("a", "1")},${served("b", "2")},""" +
-                    """{"key":"c","value":3},{"key":"d","value":null}]}""",
+                """{"flags":{${served("a", "1")},${served("b", "2")},"c":{"value":3},"d":{"value":null}}}""",
             )
-            answer("expose", 202, "")
-            answer("expose", 202, "")
             val all = flags.all(ctx)
             all.expose("a")
             all.expose("a")
@@ -112,23 +122,22 @@ class FlagMapTest {
             all.expose("d")
             all.expose("zzz")
             assertEquals(listOf("a", "b"), exposed())
-            assertEquals(7L, calls.first { it.route == "expose" }.body["variationId"])
         }
 
     @Test
-    fun `a new map exposes again`() =
+    fun `a new map leaves an exposure already queued in this process queued once`() =
         runBlocking {
-            answer("all", 200, """{"flags":[${served("a", "1")}]}""")
-            answer("all", 200, """{"flags":[${served("a", "1")}]}""")
+            answer("""{"flags":{${served("a", "1")}}}""")
+            answer("""{"flags":{${served("a", "1")}}}""")
             flags.all(ctx).expose("a")
             flags.all(ctx).expose("a")
-            assertEquals(listOf("a", "a"), exposed())
+            assertEquals(listOf("a"), exposed())
         }
 
     @Test
     fun `an answer with nothing to expose still offers peek, snapshot and a no-op expose`() =
         runBlocking {
-            answer("all", 200, """{"flags":[{"key":"c","value":3}]}""")
+            answer("""{"flags":{"c":{"value":3}}}""")
             val all = flags.all(ctx)
             assertEquals(3L, all.peek("c"))
             assertEquals(mapOf("c" to 3L), all.snapshot())
