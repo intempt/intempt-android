@@ -52,10 +52,12 @@ data class IntemptCredentials
         private fun tokenProblems(): List<String> =
             buildList {
                 if (apiKey.isNotBlank()) add("pass either token or apiKey, not both")
-                try {
-                    SourceToken.parse(token.orEmpty())
-                } catch (e: IllegalArgumentException) {
-                    add("token is malformed: ${e.message}")
+                if (!isBareSourceToken(token.orEmpty())) {
+                    try {
+                        SourceToken.parse(token.orEmpty())
+                    } catch (e: IllegalArgumentException) {
+                        add("token is malformed: ${e.message}")
+                    }
                 }
             }
 
