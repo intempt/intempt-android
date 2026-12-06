@@ -129,7 +129,7 @@ class IntemptInstance internal constructor(
      *
      * The rotation wipes AppPrefs, and with it the "already registered" token, but nothing sent the
      * token again: it waited for the next cold start or the next FCM rotation. Until then the new
-     * profile, and whoever is identified onto it, had no `fcm_token_<sourceId>`, so push to that
+     * profile, and whoever is identified onto it, had no `fcm_token`, so push to that
      * user went nowhere. Called after the rotation so the event carries the new profileId; a no-op
      * when `:push` is absent or Firebase has no token. The event carries `data.reason` = `"token"`,
      * so journeys that exclude events with a reason skip it: no install or upgrade happened.
@@ -396,13 +396,13 @@ class IntemptInstance internal constructor(
     ): JsonElement = variation(key, context, defaultValue, disableExposure) as? JsonElement ?: defaultValue
 
     /**
-     * Experiments and personalizations (`/optimization/choose-api`): the served [Choice]s for
+     * Experiments and personalizations (`POST /v1/choose`): the served [Choice]s for
      * [names] and/or [groups]. Every runtime failure (network, timeout after 2 s, a non-2xx, a reply
-     * without `choices`) and a context that names no visitor return an empty list; a malformed name
-     * or group throws.
+     * without `choices`) returns an empty list; a malformed name or group throws.
      *
-     * Leaving out both [names] and [groups] evaluates, and so EXPOSES, every API-channel experience
-     * this person is eligible for. Pass `disableExposure = true` to evaluate without recording.
+     * Each returned choice is reported as an exposure (batched, `POST /v1/expose`), so leaving out
+     * both [names] and [groups] exposes every API-channel experience this person is eligible for.
+     * Pass `disableExposure = true` to read without reporting.
      */
     @JvmOverloads
     suspend fun choose(
@@ -410,7 +410,10 @@ class IntemptInstance internal constructor(
         groups: List<String>? = null,
         context: FlagContext = FlagContext(),
         disableExposure: Boolean = false,
-    ): List<Choice> = core.capture.choose(context, names, groups, disableExposure)
+    ): List<Choice> =
+        core.capture.choose(context, names, groups).also { served ->
+            if (!disableExposure) core.flags.exposeChoices(context, served)
+        }
 
     /** Excludes [view] from autocapture so its text is never recorded. Android-only. */
     fun doNotCaptureText(view: View) = core.capture.doNotCaptureText(view)

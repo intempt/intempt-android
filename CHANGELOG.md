@@ -9,6 +9,50 @@ Only `v2.0.1` is tagged in this repository's history, so entries below it do not
 invent them, the `2.0.1` section records what the tag contains and nothing more. Everything since is
 under Unreleased.
 
+## [9.0.0] - unreleased
+
+### Changed — BREAKING (semver-major)
+
+- **The short source token is the only credential.** `Intempt.initialize(context, token)` takes the
+  24-character lowercase Crockford base32 token of the source. `IntemptCredentials` and every
+  `initialize` overload that took it are gone, and so are the API key, the long dotted token and the
+  organization, project and source ids, in code and in `intempt-config.json` (`auth.INTEMPT_API_KEY`,
+  `INTEMPT_SOURCE_ID`, `INTEMPT_ORGANIZATION_ID`, `INTEMPT_PROJECT_ID`). The token can still come from
+  the asset file, as `auth.INTEMPT_SOURCE_TOKEN`. `initialize` returns false (never throws) for any
+  other value. The named-instance overloads take `token: String?` where they took credentials; null
+  reads the asset file as before. `IntemptError.MalformedApiKey` is removed.
+- **Every request is `Authorization: Source <token>` plus `X-Intempt-App-Id`** (the application id,
+  as before). The `Basic` header and the key-derived routes are gone.
+- **All calls use the short gateway routes:** `POST /v1/track?ip=0|1` (body unchanged),
+  `POST /v1/choose`, `POST /v1/expose`, `POST /v1/feeds/{feedId}/data` and `POST /v1/consents/data`.
+  The push webhook keeps `/webhooks/events/push-notification`.
+- **No request body carries a source id.** `identification.sourceId` is gone from choose and expose,
+  the top-level `sourceId` from feed requests and the consent payload. The gateway supplies the
+  source from the token.
+- **Flags come from the `/v1/choose` answer.** `variation*` and `allFlags` ask `/v1/choose` on every
+  read and take the flag from the `flags` object of the answer. The `/flags/evaluate`, `/flags/all`,
+  `/flags/expose` and `/flags/stream` routes, the handshake, the stream and the local store are
+  removed, and with them the stream-driven freshness of the flag cache: the last-known value is only
+  a fallback for a timeout, network, server or parse failure (24 h, as before).
+- **Exposure is sent when the app reads the value.** Choose is called with `"exposure": false`; a
+  read of a served flag, an `allFlags` map value or a `choose()` result queues an exposure that
+  leaves in batches of up to 100 through `/v1/expose`. `disableExposure = true` queues none.
+  `choose()` previously recorded the exposure at call time.
+- **The push-token attribute is `fcm_token`**, no longer `fcm_token_<sourceId>`: the SDK does not
+  know the source id. The push destination of the platform must read the new name or have the
+  gateway rewrite it.
+
+### Added
+
+- `Choice.selectorName`, when the service sends it.
+
+### Removed
+
+- `HandshakeRequest`, `HandshakeAttestation` and `AttestationResolver`. The `AttestationProvider`
+  interface stays for the attestation work that follows; nothing calls it yet.
+- A flag or `choose()` call no longer returns early for a context that names no source: the profile
+  id is always present.
+
 ## [8.1.0] - unreleased
 
 ### Added

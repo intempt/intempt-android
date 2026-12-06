@@ -15,90 +15,50 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The flag module's pure wire decisions (PLAN §3; shapes from audience-service `payload/flag`). */
+/** The flag module's pure wire decisions: the `flags` object of a `/v1/choose` answer and the typed read. */
 class FlagWireTest {
     private fun obj(json: String): JsonObject = Json.parseToJsonElement(json) as JsonObject
 
     private fun flag(json: String): RawFlag = rawFlagOf(obj(json))
 
-    private val profile = FlagIdentity("src-1", "prof-1", null, "sess-1")
-
-    // ---- identity and request bodies -------------------------------------------------------
+    // ---- identity ----------------------------------------------------------------------------
 
     @Test
-    fun `a context is answerable with a userId, or a profileId with a sourceId`() {
-        assertTrue(FlagIdentity(null, null, "u", null).isAnswerable())
-        assertTrue(FlagIdentity("s", "p", null, null).isAnswerable())
-        assertFalse(FlagIdentity("s", null, null, null).isAnswerable())
-        assertFalse(FlagIdentity(null, "p", null, null).isAnswerable())
-        assertFalse(FlagIdentity(" ", "p", null, null).isAnswerable())
-        assertFalse(FlagIdentity("s", " ", " ", null).isAnswerable())
-        assertFalse(FlagIdentity(null, null, null, "sess").isAnswerable())
+    fun `a context is answerable with a userId or a profileId`() {
+        assertTrue(FlagIdentity(null, "u", null).isAnswerable())
+        assertTrue(FlagIdentity("p", null, null).isAnswerable())
+        assertTrue(FlagIdentity(" ", "u", null).isAnswerable())
+        assertFalse(FlagIdentity(" ", " ", null).isAnswerable())
+        assertFalse(FlagIdentity(null, null, "sess").isAnswerable())
     }
 
     @Test
     fun `an identity keeps what it was given`() {
-        val who = FlagIdentity("s", "p", "u", "x")
-        assertEquals("s", who.sourceId)
+        val who = FlagIdentity("p", "u", "x")
         assertEquals("p", who.profileId)
         assertEquals("u", who.userId)
         assertEquals("x", who.sessionId)
     }
 
     @Test
-    fun `evaluate sends identification, device, key and sessionId`() {
-        val body = evaluateBody(FlagIdentity("src-1", "prof-1", "user-1", "sess-1"), "checkout")
+    fun `the exposure identification names the visitor and never a source`() {
         assertEquals(
-            mapOf("sourceId" to "src-1", "profileId" to "prof-1", "userId" to "user-1"),
-            body["identification"],
+            """{"profileId":"prof-1","userId":"user-1"}""",
+            identificationJson(FlagIdentity("prof-1", "user-1", "sess-1")).toString(),
         )
-        assertEquals("mobile", body["device"])
-        assertEquals("checkout", body["key"])
-        assertEquals("sess-1", body["sessionId"])
-        assertEquals(4, body.size)
+        assertEquals("""{"profileId":"prof-1"}""", identificationJson(FlagIdentity("prof-1", " ", null)).toString())
     }
 
     @Test
-    fun `blank identifiers and a blank session are omitted, not sent empty`() {
-        val body = evaluateBody(FlagIdentity("src-1", " ", null, ""), "k")
-        assertEquals(mapOf("sourceId" to "src-1"), body["identification"])
-        assertFalse(body.containsKey("sessionId"))
-    }
-
-    @Test
-    fun `all sends no sessionId, and keys only when given`() {
-        val every = allBody(profile, null)
-        assertFalse(every.containsKey("keys"))
-        assertFalse(every.containsKey("sessionId"))
-        assertEquals("mobile", every["device"])
-        assertEquals(mapOf("sourceId" to "src-1", "profileId" to "prof-1"), every["identification"])
-        assertEquals(listOf("k"), allBody(profile, listOf("k"))["keys"])
-    }
-
-    @Test
-    fun `expose sends key, variationId, device and sessionId`() {
-        val body = exposeBody(profile, "k", 77L)
-        assertEquals("k", body["key"])
-        assertEquals(77L, body["variationId"])
-        assertEquals("mobile", body["device"])
-        assertEquals("sess-1", body["sessionId"])
-        assertEquals(mapOf("sourceId" to "src-1", "profileId" to "prof-1"), body["identification"])
-    }
-
-    @Test
-    fun `the cache key follows the bucketing identity and cannot collide`() {
-        val byProfile = FlagIdentity("s", "p", "u1", null).cacheKey("k")
-        assertEquals(byProfile, FlagIdentity("s", "p", "u2", null).cacheKey("k"))
-        assertNotEquals(byProfile, FlagIdentity("s", "p", null, null).cacheKey("k2"))
-        assertNotEquals(byProfile, FlagIdentity("s2", "p", null, null).cacheKey("k"))
-        val byUser = FlagIdentity(null, null, "u1", null).cacheKey("k")
-        assertNotEquals(byUser, FlagIdentity(null, null, "u2", null).cacheKey("k"))
-        assertNotEquals(byUser, FlagIdentity("s", " ", "u1", null).cacheKey("k").replace("u1", "x"))
-        assertEquals(byUser, FlagIdentity("s", " ", "u1", null).cacheKey("k"))
-        assertEquals(byUser, FlagIdentity(" ", "p", "u1", null).cacheKey("k"))
+    fun `the cache key covers the key and both ids, and cannot collide`() {
+        val base = FlagIdentity("p", "u1", null).cacheKey("k")
+        assertNotEquals(base, FlagIdentity("p", "u2", null).cacheKey("k"))
+        assertNotEquals(base, FlagIdentity("p2", "u1", null).cacheKey("k"))
+        assertNotEquals(base, FlagIdentity("p", "u1", null).cacheKey("k2"))
+        assertEquals(base, FlagIdentity("p", "u1", "other-session").cacheKey("k"))
         assertNotEquals(
-            FlagIdentity(null, null, "a\",\"b", null).cacheKey("k"),
-            FlagIdentity(null, null, "a", null).cacheKey("k\",\"b"),
+            FlagIdentity(null, "a\",\"b", null).cacheKey("k"),
+            FlagIdentity(null, "a", null).cacheKey("k\",\"b"),
         )
     }
 
@@ -150,47 +110,56 @@ class FlagWireTest {
     // ---- outcomes ---------------------------------------------------------------------------
 
     @Test
-    fun `evaluate classifies transport failures with the key`() {
-        val timeout = evaluateOutcomeOf("k", FlagHttpResponse(0, null, true)).error!!
+    fun `a choose call classifies transport failures with the key`() {
+        val timeout = flagsOutcomeOf("k", FlagHttpResponse(0, null, true)).error!!
         assertEquals(FlagErrorKind.TIMEOUT, timeout.kind)
         assertNull(timeout.status)
         assertEquals("k", timeout.key)
-        assertEquals(FlagErrorKind.NETWORK, evaluateOutcomeOf("k", FlagHttpResponse(0, null, false)).error!!.kind)
-        val notFound = evaluateOutcomeOf("k", FlagHttpResponse(404, """{"key":"k"}""", false))
-        assertNull(notFound.flag)
+        assertEquals(FlagErrorKind.NETWORK, flagsOutcomeOf("k", FlagHttpResponse(0, null, false)).error!!.kind)
+        val notFound = flagsOutcomeOf("k", FlagHttpResponse(404, "{}", false))
+        assertTrue(notFound.flags.isEmpty())
         assertEquals(404, notFound.error!!.status)
         assertEquals(FlagErrorKind.BAD_REQUEST, notFound.error!!.kind)
-        assertEquals(FlagErrorKind.AUTH, evaluateOutcomeOf("k", FlagHttpResponse(401, "", false)).error!!.kind)
+        assertEquals(FlagErrorKind.AUTH, flagsOutcomeOf("k", FlagHttpResponse(401, "", false)).error!!.kind)
     }
 
     @Test
-    fun `evaluate answers an object and calls anything else a parse error`() {
-        val ok = evaluateOutcomeOf("k", FlagHttpResponse(200, """{"key":"k","value":1}""", false))
+    fun `a choose answer is an object, anything else is a parse error`() {
+        val ok = flagsOutcomeOf("k", FlagHttpResponse(200, """{"choices":[],"flags":{"k":{"value":1}}}""", false))
         assertNull(ok.error)
-        assertEquals("k", ok.flag!!.key)
+        assertEquals("k", ok.flags["k"]!!.key)
         for (body in listOf("[]", "nope", null, "1")) {
-            val bad = evaluateOutcomeOf("k", FlagHttpResponse(200, body, false))
-            assertNull(bad.flag)
+            val bad = flagsOutcomeOf("k", FlagHttpResponse(200, body, false))
+            assertTrue(bad.flags.isEmpty())
             assertEquals(FlagErrorKind.PARSE, bad.error!!.kind)
             assertEquals(200, bad.error!!.status)
         }
-        assertNull(evaluateOutcomeOf("k", FlagHttpResponse(299, "{}", false)).error)
-        assertEquals(FlagErrorKind.BAD_REQUEST, evaluateOutcomeOf("k", FlagHttpResponse(300, "{}", false)).error!!.kind)
-        assertEquals(FlagErrorKind.BAD_REQUEST, evaluateOutcomeOf("k", FlagHttpResponse(199, "{}", false)).error!!.kind)
+        assertNull(flagsOutcomeOf("k", FlagHttpResponse(299, "{}", false)).error)
+        assertEquals(FlagErrorKind.BAD_REQUEST, flagsOutcomeOf("k", FlagHttpResponse(300, "{}", false)).error!!.kind)
+        assertEquals(FlagErrorKind.BAD_REQUEST, flagsOutcomeOf("k", FlagHttpResponse(199, "{}", false)).error!!.kind)
     }
 
     @Test
-    fun `all keeps the object entries of a flags array`() {
-        val ok = allOutcomeOf(null, FlagHttpResponse(200, """{"flags":[{"key":"a"},1,null,{"key":"b"}]}""", false))
+    fun `the flags object keeps its object entries, a value with no key field takes its map key`() {
+        val ok =
+            flagsOutcomeOf(
+                null,
+                FlagHttpResponse(
+                    200,
+                    """{"flags":{"a":{"value":1},"x":1,"n":null,"b":{"key":"bb","value":2}}}""",
+                    false,
+                ),
+            )
         assertNull(ok.error)
-        assertEquals(listOf("a", "b"), ok.flags.map { it.key })
-        for (body in listOf("""{"flags":{}}""", "[]", "x", null)) {
-            val bad = allOutcomeOf("k", FlagHttpResponse(200, body, false))
-            assertTrue(bad.flags.isEmpty())
-            assertEquals(FlagErrorKind.PARSE, bad.error!!.kind)
-            assertEquals("k", bad.error!!.key)
+        assertEquals(setOf("a", "b"), ok.flags.keys)
+        assertEquals("a", ok.flags["a"]!!.key)
+        assertEquals("bb", ok.flags["b"]!!.key)
+        for (body in listOf("""{"flags":[]}""", """{"flags":"x"}""", """{"choices":[]}""")) {
+            val none = flagsOutcomeOf(null, FlagHttpResponse(200, body, false))
+            assertTrue(none.flags.isEmpty())
+            assertNull(none.error)
         }
-        val failed = allOutcomeOf(null, FlagHttpResponse(503, """{"flags":[{"key":"a"}]}""", false))
+        val failed = flagsOutcomeOf(null, FlagHttpResponse(503, """{"flags":{"a":{}}}""", false))
         assertTrue(failed.flags.isEmpty())
         assertEquals(FlagErrorKind.SERVER, failed.error!!.kind)
         assertNull(failed.error!!.key)
@@ -348,38 +317,6 @@ class FlagWireTest {
     }
 
     // ---- stream -----------------------------------------------------------------------------
-
-    @Test
-    fun `a flags_changed event names its keys and anything malformed drops everything`() {
-        assertEquals(listOf("a", "b"), keysOfFlagsChanged("""{"reason":"kill","keys":["a","b"]}"""))
-        assertEquals(emptyList<String>(), keysOfFlagsChanged("""{"keys":[]}"""))
-        assertEquals(emptyList<String>(), keysOfFlagsChanged("""{"keys":["a",1]}"""))
-        assertEquals(emptyList<String>(), keysOfFlagsChanged("""{"keys":"a"}"""))
-        assertEquals(emptyList<String>(), keysOfFlagsChanged("""[1]"""))
-        assertEquals(emptyList<String>(), keysOfFlagsChanged("not json"))
-    }
-
-    @Test
-    fun `the SSE parser dispatches on a blank line and ignores comments`() {
-        val p = SseParser()
-        assertNull(p.feed(":keepalive"))
-        assertNull(p.feed(""))
-        assertNull(p.feed("event: flags_changed"))
-        assertNull(p.feed("data: {\"keys\":"))
-        assertNull(p.feed("data:[\"a\"]}"))
-        val e = p.feed("")!!
-        assertEquals("flags_changed", e.event)
-        assertEquals("{\"keys\":\n[\"a\"]}", e.data)
-        assertNull(p.feed("id: 4"))
-        assertNull(p.feed("data: x"))
-        val second = p.feed("")!!
-        assertEquals("message", second.event)
-        assertEquals("x", second.data)
-        assertNull(p.feed("event:other"))
-        assertNull(p.feed(""))
-        assertNull(p.feed("data"))
-        assertEquals("", p.feed("")!!.data)
-    }
 
     // ---- warnings ---------------------------------------------------------------------------
 

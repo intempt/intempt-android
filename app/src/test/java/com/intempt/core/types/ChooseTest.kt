@@ -81,7 +81,7 @@ class ChooseTest {
 
     @Test
     fun `the choose body carries groups only when given`() {
-        val base = buildChooseBody("src-1", "prof-1", null, listOf("a"), "sess")
+        val base = buildChooseBody("prof-1", null, listOf("a"), "sess")
         val body = withGroups(base, listOf("g"))
         assertEquals(listOf("g"), body["groups"])
         assertEquals(listOf("a"), body["names"])

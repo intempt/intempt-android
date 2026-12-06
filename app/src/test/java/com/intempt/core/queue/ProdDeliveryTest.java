@@ -6,7 +6,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 
-import android.util.Base64;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -54,31 +53,16 @@ public class ProdDeliveryTest {
     }
 
     private static boolean credentialsPresent() {
-        return !prop("intempt.apiKey").isEmpty()
-                && !prop("intempt.organization").isEmpty()
-                && !prop("intempt.project").isEmpty()
-                && !prop("intempt.sourceId").isEmpty();
+        return !prop("intempt.sourceToken").isEmpty();
     }
 
     private static String trackUrl() {
-        return "https://api.intempt.com/v1/"
-                + prop("intempt.organization")
-                + "/projects/"
-                + prop("intempt.project")
-                + "/sources/"
-                + prop("intempt.sourceId")
-                + "/track";
+        return "https://api.intempt.com/v1/track";
     }
 
-    /**
-     * The auth header exactly as ConfigManagerService builds it: the key split on ".", joined
-     * with ":", Base64 with NO_WRAP. NO_WRAP matters — the default inserts newlines, which
-     * corrupts an HTTP header, and that was a real bug on this branch.
-     */
+    /** The auth header exactly as ConfigManagerService builds it: {@code Source <short token>}. */
     private static String authHeader() {
-        String[] parts = prop("intempt.apiKey").split("\\.", 2);
-        String raw = parts[0] + ":" + (parts.length > 1 ? parts[1] : "");
-        return "Basic " + Base64.encodeToString(raw.getBytes(), Base64.NO_WRAP);
+        return "Source " + prop("intempt.sourceToken");
     }
 
     /** One event in the envelope shape TrackPayloadBuilder produces. */
@@ -128,8 +112,8 @@ public class ProdDeliveryTest {
                 "QueueConfig must carry an Authorization value, or every batch 401s and is dropped",
                 config.getAuthorization());
         assertTrue(
-                "the Authorization value must be a Basic credential",
-                config.getAuthorization().startsWith("Basic "));
+                "the Authorization value must be a Source credential",
+                config.getAuthorization().startsWith("Source "));
     }
 
     /**
@@ -170,7 +154,7 @@ public class ProdDeliveryTest {
     public void theLiveEndpointAcceptsWhatTheSdkSends() throws Exception {
         assumeFalse("prod tests are opt-in; run with -Pintempt.prodTests=true", !enabled());
         assumeFalse(
-                "no prod credentials; set intempt.apiKey and friends in local.properties",
+                "no prod credentials; set intempt.sourceToken in local.properties",
                 !credentialsPresent());
 
         HttpService service = new HttpService();
@@ -198,7 +182,7 @@ public class ProdDeliveryTest {
         assumeFalse("no prod credentials", !credentialsPresent());
 
         Map<String, String> bad = new HashMap<>();
-        bad.put("Authorization", "Basic " + Base64.encodeToString("nope:nope".getBytes(), Base64.NO_WRAP));
+        bad.put("Authorization", "Source 00000000000000000000000z");
         bad.put("Content-Type", "application/json");
 
         HttpService service = new HttpService();

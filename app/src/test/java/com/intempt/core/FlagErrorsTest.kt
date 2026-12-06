@@ -29,10 +29,10 @@ import java.net.InetAddress
 import java.net.ServerSocket
 
 /**
- * INT-7454 / CONTRACT-R2 §S3: a flag read that fell back says why, now through `/flags/evaluate`
- * on the real ktor transport (D20). Before this every failure —
- * a rejected key, a 5xx, a refused connection, a garbage body — returned the default with nothing
- * to tell them apart, so a revoked API key looked exactly like a paused flag.
+ * INT-7454 / CONTRACT-R2 §S3: a flag read that fell back says why, now through `/v1/choose` on the
+ * real ktor transport. Before this every failure — a rejected token, a 5xx, a refused connection,
+ * a garbage body — returned the default with nothing to tell them apart, so a revoked token looked
+ * exactly like a paused flag.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -56,7 +56,7 @@ class FlagErrorsTest {
         component(StubChooseServer(*answers).also { server = it }.apiRoot)
 
     @Test
-    fun `a rejected key returns the default with reason ERROR and an auth error, and fires the hook`() =
+    fun `a rejected token returns the default with reason ERROR and an auth error, and fires the hook`() =
         runBlocking<Unit> {
             val detail = serving(401 to "{}").detail("k", FlagContext(), "dflt")
 
@@ -70,7 +70,7 @@ class FlagErrorsTest {
         }
 
     @Test
-    fun `401 then 403 logs one error naming the source and never the key, then debug`() =
+    fun `401 then 403 logs one error that never names the token, then debug`() =
         runBlocking<Unit> {
             val c = serving(401 to "{}", 403 to "{}")
             c.detail("k", FlagContext(), "d")
@@ -79,10 +79,9 @@ class FlagErrorsTest {
             assertEquals(listOf(401, 403), seen.map { it.status })
             val errors = argumentCaptor<String>()
             verify(logger, atLeastOnce()).error(errors.capture())
-            val authLines = errors.allValues.filter { it.contains("src-1") }
+            val authLines = errors.allValues.filter { it.contains("source token was rejected") }
             assertEquals(1, authLines.size)
-            assertFalse(authLines.single().contains("c2VjcmV0LWtleQ"))
-            assertFalse(authLines.single().contains("secret-key"))
+            assertFalse(authLines.single().contains(FAKE_SOURCE_TOKEN))
             val debug = argumentCaptor<String>()
             verify(logger, atLeastOnce()).debug(debug.capture())
             assertTrue(debug.allValues.any { it.contains("auth") })
@@ -121,7 +120,7 @@ class FlagErrorsTest {
         }
 
     @Test
-    fun `a 200 that is not a FlagValue object is a parse error`() =
+    fun `a 200 that is not a JSON object is a parse error`() =
         runBlocking<Unit> {
             val c = serving(200 to "not json", 200 to "[]", 200 to "1")
             repeat(3) { assertEquals("d", c.detail("k", FlagContext(), "d").value) }
@@ -132,7 +131,7 @@ class FlagErrorsTest {
     @Test
     fun `an answered read that served nothing keeps the server reason, not an error`() =
         runBlocking<Unit> {
-            val flags = serving(200 to """{"key":"k","value":null,"reason":"not_targeted"}""")
+            val flags = serving(200 to """{"flags":{"k":{"value":null,"reason":"not_targeted"}}}""")
             val detail = flags.detail("k", FlagContext(), "d")
 
             assertEquals("d", detail.value)
@@ -145,14 +144,14 @@ class FlagErrorsTest {
     @Test
     fun `a served value carries no error`() =
         runBlocking<Unit> {
-            val answer = """{"key":"k","value":true,"variationId":4,"valueType":"boolean","reason":"targeted"}"""
+            val answer = """{"flags":{"k":{"value":true,"variationId":4,"valueType":"boolean","reason":"targeted"}}}"""
             val c = serving(200 to answer)
             val detail = c.detail("k", FlagContext(), false)
 
             assertEquals(true, detail.value)
             assertEquals(FlagReason.TARGETED, detail.reason)
             assertEquals(4L, detail.variationId)
-            assertEquals(listOf("/v1/o/projects/p/flags/evaluate"), server!!.paths.filter { !it.endsWith("/stream") })
+            assertEquals(listOf("/v1/choose"), server!!.paths)
             assertNull(detail.error)
             assertTrue(seen.isEmpty())
         }
@@ -186,6 +185,6 @@ class FlagErrorsTest {
 
             assertEquals("d", c.detail("k", FlagContext(), "d").value)
             verify(logger, never()).error(org.mockito.kotlin.argThat<String> { contains("onFlagError") })
-            verify(logger, times(0)).error(org.mockito.kotlin.argThat<String> { contains("src-1") })
+            verify(logger, times(0)).error(org.mockito.kotlin.argThat<String> { contains("rejected") })
         }
 }

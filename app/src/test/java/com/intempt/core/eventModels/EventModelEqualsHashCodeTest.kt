@@ -1,18 +1,11 @@
-// ConfigManagerService is @InternalIntemptApi: InstallOrUpgradeEvent's equals()/hashCode() compare
-// it, so exercising every branch means holding one. Opted in at file level, matching WireFormatTest.
-@file:OptIn(com.intempt.core.internal.InternalIntemptApi::class)
-
 package com.intempt.core.eventModels
 
-import com.intempt.core.services.ConfigManagerService
 import com.intempt.core.types.AppVisibilityState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.`when`
 
 /**
  * These event models were converted from `data class` to plain classes with hand-written
@@ -240,42 +233,34 @@ class EventModelEqualsHashCodeTest {
         appVisibilityState: AppVisibilityState = AppVisibilityState.Foreground,
         isUpgrade: Boolean = true,
         token: String = "fcm-token-value",
-        config: ConfigManagerService =
-            mock(ConfigManagerService::class.java).also { `when`(it.sourceId).thenReturn("src-1") },
     ) = InstallOrUpgradeEvent(
         eventId, sessionId, pageId, profileId, timestamp,
         currentVersionCode, previousVersionCode, previousBuildType, currentBuildType,
-        appVisibilityState, isUpgrade, token, config,
+        appVisibilityState, isUpgrade, token,
     )
 
     @Test
     fun `install or upgrade equality and hashCode`() {
-        val config = mock(ConfigManagerService::class.java)
-        `when`(config.sourceId).thenReturn("src-1")
-        val a = installOrUpgrade(config = config)
+        val a = installOrUpgrade()
 
         assertEquals(a, a)
         assertNotEquals(a, null)
         assertNotEquals(a as Any?, Any())
-        assertEquals(installOrUpgrade(config = config), installOrUpgrade(config = config))
-        assertEquals(installOrUpgrade(config = config).hashCode(), installOrUpgrade(config = config).hashCode())
+        assertEquals(installOrUpgrade(), installOrUpgrade())
+        assertEquals(installOrUpgrade().hashCode(), installOrUpgrade().hashCode())
 
-        assertNotEquals(a, installOrUpgrade(config = config, eventId = "other"))
-        assertNotEquals(a, installOrUpgrade(config = config, sessionId = "other"))
-        assertNotEquals(a, installOrUpgrade(config = config, pageId = "other"))
-        assertNotEquals(a, installOrUpgrade(config = config, profileId = "other"))
-        assertNotEquals(a, installOrUpgrade(config = config, timestamp = TIMESTAMP + 1))
-        assertNotEquals(a, installOrUpgrade(config = config, currentVersionCode = 0L))
-        assertNotEquals(a, installOrUpgrade(config = config, previousVersionCode = 0L))
-        assertNotEquals(a, installOrUpgrade(config = config, previousBuildType = "other"))
-        assertNotEquals(a, installOrUpgrade(config = config, currentBuildType = "other"))
-        assertNotEquals(a, installOrUpgrade(config = config, appVisibilityState = AppVisibilityState.Background))
-        assertNotEquals(a, installOrUpgrade(config = config, isUpgrade = false))
-        assertNotEquals(a, installOrUpgrade(config = config, token = "other"))
-
-        val otherConfig = mock(ConfigManagerService::class.java)
-        `when`(otherConfig.sourceId).thenReturn("src-2")
-        assertNotEquals(a, installOrUpgrade(config = otherConfig))
+        assertNotEquals(a, installOrUpgrade(eventId = "other"))
+        assertNotEquals(a, installOrUpgrade(sessionId = "other"))
+        assertNotEquals(a, installOrUpgrade(pageId = "other"))
+        assertNotEquals(a, installOrUpgrade(profileId = "other"))
+        assertNotEquals(a, installOrUpgrade(timestamp = TIMESTAMP + 1))
+        assertNotEquals(a, installOrUpgrade(currentVersionCode = 0L))
+        assertNotEquals(a, installOrUpgrade(previousVersionCode = 0L))
+        assertNotEquals(a, installOrUpgrade(previousBuildType = "other"))
+        assertNotEquals(a, installOrUpgrade(currentBuildType = "other"))
+        assertNotEquals(a, installOrUpgrade(appVisibilityState = AppVisibilityState.Background))
+        assertNotEquals(a, installOrUpgrade(isUpgrade = false))
+        assertNotEquals(a, installOrUpgrade(token = "other"))
     }
 
     // ------------------------------------------------------------ cross-type
