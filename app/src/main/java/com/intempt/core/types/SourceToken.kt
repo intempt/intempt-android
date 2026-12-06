@@ -62,3 +62,6 @@ internal object SourceToken {
         return value.content
     }
 }
+
+/** The short source token (contracts.md C-7.2b) is opaque with no dots; the long one has three dotted parts. */
+internal fun isBareSourceToken(token: String): Boolean = token.trim().let { it.isNotEmpty() && '.' !in it }

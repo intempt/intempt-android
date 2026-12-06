@@ -10,6 +10,7 @@ import com.intempt.core.internal.InternalIntemptApi
 import com.intempt.core.types.AutocaptureOptions
 import com.intempt.core.types.AutomaticEventsOptions
 import com.intempt.core.types.ConfigKeys
+import com.intempt.core.types.isBareSourceToken
 import com.intempt.core.types.ConfigResult
 import com.intempt.core.types.DefaultConfigs
 import com.intempt.core.types.IntemptConfigs
@@ -75,6 +76,9 @@ class ConfigManagerService
         var isQueueEnabled: Boolean
         val itemsInQueue: Int
         val timeBuffer: Long
+
+        /** A short token (C-7.2b) carries no ids: the gateway resolves them, and the SDK calls the gateway routes of C-7.2b. */
+        val isBareToken: Boolean
 
         val sourceId: String get() = _sourceId
         val organization: String get() = _organizationId
@@ -161,8 +165,11 @@ class ConfigManagerService
          */
         val eventsUrl: String
             get() =
-                "$apiUrl/v1/${_organizationId}/projects/${_projectId}/sources/${_sourceId}/track" +
+                (if (isBareToken) "$apiUrl/v1/track" else "$apiUrl/v1/${_organizationId}/projects/${_projectId}/sources/${_sourceId}/track") +
                     "?ip=" + if (useIpAddressForGeolocation) "1" else "0"
+
+        /** A gateway route of the short-token design, [MobileRoute]. */
+        fun mobileUrl(route: String): String = apiUrl + route
 
         val optimizationUrl: String
             get() = "$apiUrl/v1/${_organizationId}/projects/${_projectId}/optimization/choose-api"
@@ -191,7 +198,9 @@ class ConfigManagerService
             // A token's claims decide org/project/source outright; an unparseable one is already
             // refused by IntemptCredentials.problems() before this service is built.
             val tokenClaims = runtimeCredentials?.token?.let { runCatching { SourceToken.parse(it) }.getOrNull() }
-            _sourceToken = tokenClaims?.let { runtimeCredentials?.token?.trim() }
+            val bareToken = runtimeCredentials?.token?.takeIf { isBareSourceToken(it) }?.trim()
+            isBareToken = bareToken != null
+            _sourceToken = bareToken ?: tokenClaims?.let { runtimeCredentials?.token?.trim() }
             _apiKey = runtimeCredentials?.apiKey ?: configs?.apiKey ?: ""
             _sourceId = tokenClaims?.source ?: runtimeCredentials?.sourceId ?: configs?.sourceId ?: ""
             _organizationId = tokenClaims?.org ?: runtimeCredentials?.organizationId ?: configs?.organizationId ?: ""
@@ -237,17 +246,18 @@ class ConfigManagerService
         val isConfigured: Boolean
             get() =
                 (_apiKey.isNotBlank() || _sourceToken != null) &&
-                    _sourceId.isNotBlank() &&
-                    _organizationId.isNotBlank() &&
-                    _projectId.isNotBlank()
+                    (
+                        isBareToken ||
+                            (_sourceId.isNotBlank() && _organizationId.isNotBlank() && _projectId.isNotBlank())
+                    )
 
         /** Names the credentials that are missing, for a log line a customer can act on. */
         internal fun missingCredentials(): List<String> =
             buildList {
                 if (_apiKey.isBlank() && _sourceToken == null) add("apiKey")
-                if (_sourceId.isBlank()) add("sourceId")
-                if (_organizationId.isBlank()) add("organizationId")
-                if (_projectId.isBlank()) add("projectId")
+                if (!isBareToken && _sourceId.isBlank()) add("sourceId")
+                if (!isBareToken && _organizationId.isBlank()) add("organizationId")
+                if (!isBareToken && _projectId.isBlank()) add("projectId")
             }
 
         /**

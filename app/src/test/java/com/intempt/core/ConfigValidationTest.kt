@@ -5,6 +5,7 @@ package com.intempt.core
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.intempt.core.services.ConfigManagerService
+import com.intempt.core.types.IntemptCredentials
 import com.intempt.core.types.IntemptRuntimeOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -200,6 +201,29 @@ class ConfigValidationTest {
         assertTrue(configured.optimizationUrl.startsWith("http://127.0.0.1:8080/v1/"))
         assertTrue(configured.pushNotificationWebhookUrl.startsWith("http://127.0.0.1:8080/webhooks/"))
         assertTrue(configured.recommendationUrl("f").startsWith("http://127.0.0.1:8080/v1/"))
+    }
+
+    @Test
+    fun `a bare short token is configured with no ids and tracks through the gateway route`() {
+        val configured =
+            ConfigManagerService(
+                appContext,
+                IntemptCredentials("", "", "", "", token = "k3j4h5g6f7d8s9a0q1w2e3r4"),
+                null,
+            )
+
+        assertTrue(configured.isBareToken)
+        assertTrue(configured.isConfigured)
+        assertTrue(configured.missingCredentials().isEmpty())
+        assertEquals("Source k3j4h5g6f7d8s9a0q1w2e3r4", configured.authorization())
+        assertTrue(configured.eventsUrl.startsWith(configured.apiUrl + "/v1/track?ip="))
+        assertEquals(configured.apiUrl + "/v1/handshake", configured.mobileUrl("/v1/handshake"))
+    }
+
+    @Test
+    fun `a bare token passes credential validation, a dotted malformed one does not`() {
+        assertTrue(IntemptCredentials("", "", "", "", token = "k3j4h5g6f7d8s9a0q1w2e3r4").isValid)
+        assertFalse(IntemptCredentials("", "", "", "", token = "a.b").isValid)
     }
 
     /** INT-5178: an unsafe apiUrl fails construction rather than reaching a request. */

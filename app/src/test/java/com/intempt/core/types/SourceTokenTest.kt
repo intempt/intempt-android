@@ -92,7 +92,7 @@ class SourceTokenTest {
 
     @Test
     fun `fromToken on a malformed token reports a problem instead of throwing`() {
-        val credentials = IntemptCredentials.fromToken("garbage")
+        val credentials = IntemptCredentials.fromToken("garbage.only")
 
         assertFalse(credentials.isValid)
         assertTrue(credentials.problems().single().startsWith("token is malformed"))
