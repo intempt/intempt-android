@@ -18,7 +18,6 @@ import com.intempt.core.types.FlagContext
 import com.intempt.core.types.HandleEventTypeProps
 import com.intempt.core.types.IntemptEventProvider
 import com.intempt.core.types.chooseResultOf
-import com.intempt.core.types.withExposure
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -306,17 +305,17 @@ internal open class EventPoolManagerService
         }
 
         /**
-         * One choose-api call for `choose()`. Never throws on a service problem: a failure comes back
-         * as [ChooseResult.error] with no choices. Flags never come through here (D20).
+         * One `/v1/choose` call for `choose()`. Never throws on a service problem: a failure comes back
+         * as [ChooseResult.error] with no choices. The call never records an exposure; the caller
+         * reports it on read through `/v1/expose`.
          */
         suspend fun choose(
             context: FlagContext,
             names: List<String>?,
             groups: List<String>?,
-            recordExposure: Boolean,
         ): ChooseResult {
-            val url = config.optimizationUrl
-            val body = JSONObject(withExposure(intemptEvent.generateChooseBody(context, names, groups), recordExposure))
+            val url = config.chooseUrl
+            val body = JSONObject(intemptEvent.generateChooseBody(context, names, groups))
 
             val response = http.postChoose(url, body, HttpManagerService.CHOOSE_TIMEOUT_MS)
             return chooseResultOf(null, response.status, response.body, response.timedOut)

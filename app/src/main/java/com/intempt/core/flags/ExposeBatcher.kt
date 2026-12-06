@@ -3,11 +3,9 @@ package com.intempt.core.flags
 import com.intempt.core.types.SDK_DEVICE
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 
 /** One queued exposure of `POST /v1/expose` (C-5.7): an experience arm, or a flag when [key] is set. */
 internal class ExposeItem(
@@ -82,8 +80,8 @@ internal fun exposeBatchBody(
                             put("variationId", item.variationId)
                         } else {
                             put("experienceId", item.experienceId)
-                            put("variantId", item.variantId)
-                            put("variantKey", item.variantKey)
+                            item.variantId?.let { put("variantId", it) }
+                            item.variantKey?.let { put("variantKey", it) }
                         }
                     }
                 },

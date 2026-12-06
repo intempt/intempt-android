@@ -393,15 +393,19 @@ class IntemptInstanceDelegationTest {
         }
 
     @Test
-    fun `choose reaches the capture component with names, groups, context and exposure`() =
+    fun `choose reaches capture with names, groups and context, and exposes what it returns unless disableExposure`() =
         runBlocking<Unit> {
             val f = Fixture()
             val ctx = FlagContext(userId = "u")
             val choices = listOf<Choice>()
-            `when`(f.capture.choose(ctx, listOf("n"), listOf("g"), true)).thenReturn(choices)
+            `when`(f.capture.choose(ctx, listOf("n"), listOf("g"))).thenReturn(choices)
 
             assertSame(choices, f.instance().choose(listOf("n"), listOf("g"), ctx, disableExposure = true))
-            verify(f.capture).choose(ctx, listOf("n"), listOf("g"), true)
+            verify(f.flags, org.mockito.Mockito.never()).exposeChoices(ctx, choices)
+
+            assertSame(choices, f.instance().choose(listOf("n"), listOf("g"), ctx))
+            verify(f.capture, org.mockito.Mockito.times(2)).choose(ctx, listOf("n"), listOf("g"))
+            verify(f.flags).exposeChoices(ctx, choices)
         }
 
     @Test

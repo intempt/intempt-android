@@ -39,10 +39,7 @@ fun cred(
     fallback: String,
 ): String = (credProps.getProperty(prop) ?: System.getenv(env))?.takeIf { it.isNotBlank() } ?: fallback
 
-val intemptApiKey = cred("intempt.apiKey", "INTEMPT_API_KEY", "sample-key-id.sample-key-secret")
-val intemptOrg = cred("intempt.organization", "INTEMPT_ORGANIZATION_ID", "sample-org")
-val intemptProject = cred("intempt.project", "INTEMPT_PROJECT_ID", "sample-project")
-val intemptSourceId = cred("intempt.sourceId", "INTEMPT_SOURCE_ID", "sample-source")
+val intemptSourceToken = cred("intempt.sourceToken", "INTEMPT_SOURCE_TOKEN", "000000000000000000000000")
 val intemptApiUrl = cred("intempt.apiUrl", "INTEMPT_API_URL", "")
 
 /**
@@ -79,16 +76,7 @@ val e2eFixtures =
  */
 abstract class WriteIntemptConfigTask : DefaultTask() {
     @get:Input
-    abstract val apiKey: Property<String>
-
-    @get:Input
-    abstract val organization: Property<String>
-
-    @get:Input
-    abstract val projectSlug: Property<String>
-
-    @get:Input
-    abstract val sourceId: Property<String>
+    abstract val sourceToken: Property<String>
 
     @get:Input
     abstract val apiUrl: Property<String>
@@ -105,10 +93,7 @@ abstract class WriteIntemptConfigTask : DefaultTask() {
             """
             {
               "auth": {
-                "INTEMPT_API_KEY": "${apiKey.get()}",
-                "INTEMPT_SOURCE_ID": "${sourceId.get()}",
-                "INTEMPT_ORGANIZATION_ID": "${organization.get()}",
-                "INTEMPT_PROJECT_ID": "${projectSlug.get()}"
+                "INTEMPT_SOURCE_TOKEN": "${sourceToken.get()}"
               },
               "options": {$apiUrlLine
                 "isLoggingEnabled": true,
@@ -289,10 +274,7 @@ androidComponents {
                 "write${variant.name.replaceFirstChar { it.uppercase() }}IntemptConfig",
                 WriteIntemptConfigTask::class.java,
             ) {
-                apiKey.set(intemptApiKey)
-                organization.set(intemptOrg)
-                projectSlug.set(intemptProject)
-                sourceId.set(intemptSourceId)
+                sourceToken.set(intemptSourceToken)
                 apiUrl.set(intemptApiUrl)
             }
         variant.sources.assets?.addGeneratedSourceDirectory(task, WriteIntemptConfigTask::outputDir)

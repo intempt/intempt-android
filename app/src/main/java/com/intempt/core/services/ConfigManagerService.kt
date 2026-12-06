@@ -3,24 +3,22 @@
 package com.intempt.core.services
 
 import android.content.Context
-import android.util.Base64
-import android.util.Log
 import com.intempt.core.autocapture.BaseComponent
+import com.intempt.core.intemptCore.RUNTIME_TOKEN
 import com.intempt.core.internal.InternalIntemptApi
 import com.intempt.core.types.AutocaptureOptions
 import com.intempt.core.types.AutomaticEventsOptions
 import com.intempt.core.types.ConfigKeys
-import com.intempt.core.types.isBareSourceToken
 import com.intempt.core.types.ConfigResult
 import com.intempt.core.types.DefaultConfigs
 import com.intempt.core.types.IntemptConfigs
-import com.intempt.core.types.IntemptCredentials
 import com.intempt.core.types.IntemptOptions
 import com.intempt.core.types.IntemptRuntimeOptions
-import com.intempt.core.types.SourceToken
+import com.intempt.core.types.isShortSourceToken
 import org.json.JSONObject
 import java.io.InputStream
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 internal const val APP_ID_HEADER = "X-Intempt-App-Id"
@@ -32,14 +30,10 @@ class ConfigManagerService
     constructor(
         private val context: Context,
         /**
-         * Credentials supplied to `Intempt.initialize(...)` at runtime, or null to read
-         * `assets/intempt-config.json` as before.
-         *
-         * Runtime wins when present. The asset path is retained rather than replaced: it is the
-         * documented setup for a plain Android app, and removing it would break every existing
-         * integration for the benefit of the bridges alone.
+         * The short source token passed to `Intempt.initialize(...)`, or null to read it from
+         * `auth.INTEMPT_SOURCE_TOKEN` in `assets/intempt-config.json`. Runtime wins when present.
          */
-        private val runtimeCredentials: IntemptCredentials? = null,
+        @param:Named(RUNTIME_TOKEN) private val runtimeToken: String? = null,
         /**
          * Options supplied to `Intempt.initialize(...)` at runtime, or null to read
          * `assets/intempt-config.json` as before.
@@ -57,32 +51,13 @@ class ConfigManagerService
         private val _useIpAddressForGeolocation: Boolean
 
         @Suppress("ktlint:standard:property-naming")
-        private val _apiKey: String
-
-        @Suppress("ktlint:standard:property-naming")
         private val _sourceToken: String?
-
-        @Suppress("ktlint:standard:property-naming")
-        private val _sourceId: String
-
-        @Suppress("ktlint:standard:property-naming")
-        private val _organizationId: String
-
-        @Suppress("ktlint:standard:property-naming")
-        private val _projectId: String
 
         var isLoggingEnabled: Boolean
         var isUserOptIn: Boolean
         var isQueueEnabled: Boolean
         val itemsInQueue: Int
         val timeBuffer: Long
-
-        /** A short token (C-7.2b) carries no ids: the gateway resolves them, and the SDK calls the gateway routes of C-7.2b. */
-        val isBareToken: Boolean
-
-        val sourceId: String get() = _sourceId
-        val organization: String get() = _organizationId
-        val project: String get() = _projectId
 
         /**
          * UI instrumentation options, settable at runtime.
@@ -144,7 +119,7 @@ class ConfigManagerService
         val certificatePins: List<String>
 
         val consentUrl: String
-            get() = "$apiUrl/v1/${_organizationId}/projects/${_projectId}/consents/data"
+            get() = "$apiUrl/v1/consents/data"
 
         /**
          * The ingestion endpoint, carrying the geolocation flag.
@@ -164,24 +139,19 @@ class ConfigManagerService
          * The runtime value wins when both are present.
          */
         val eventsUrl: String
-            get() =
-                (if (isBareToken) "$apiUrl/v1/track" else "$apiUrl/v1/${_organizationId}/projects/${_projectId}/sources/${_sourceId}/track") +
-                    "?ip=" + if (useIpAddressForGeolocation) "1" else "0"
+            get() = "$apiUrl/v1/track?ip=" + if (useIpAddressForGeolocation) "1" else "0"
 
-        /** A gateway route of the short-token design, [MobileRoute]. */
-        fun mobileUrl(route: String): String = apiUrl + route
+        val chooseUrl: String
+            get() = "$apiUrl/v1/choose"
 
-        val optimizationUrl: String
-            get() = "$apiUrl/v1/${_organizationId}/projects/${_projectId}/optimization/choose-api"
-
-        /** `/flags/evaluate`, `/all`, `/expose` and `/stream` (audience-service `OptimizationChooserRoutes`). */
-        fun flagsUrl(route: String): String = flagsRouteUrl(apiUrl, _organizationId, _projectId, route)
+        val exposeUrl: String
+            get() = "$apiUrl/v1/expose"
 
         val pushNotificationWebhookUrl: String
             get() = "$apiUrl/webhooks/events/push-notification"
 
         fun recommendationUrl(id: String): String {
-            return "$apiUrl/v1/${_organizationId}/projects/${_projectId}/feeds/$id/data"
+            return "$apiUrl/v1/feeds/$id/data"
         }
 
         init {
@@ -195,16 +165,7 @@ class ConfigManagerService
             // began deriving geolocation server-side: a React Native app has no asset file to edit,
             // so useIpAddressForGeolocation was unreachable from the only place an RN developer
             // configures anything. An option a caller cannot set is not an option.
-            // A token's claims decide org/project/source outright; an unparseable one is already
-            // refused by IntemptCredentials.problems() before this service is built.
-            val tokenClaims = runtimeCredentials?.token?.let { runCatching { SourceToken.parse(it) }.getOrNull() }
-            val bareToken = runtimeCredentials?.token?.takeIf { isBareSourceToken(it) }?.trim()
-            isBareToken = bareToken != null
-            _sourceToken = bareToken ?: tokenClaims?.let { runtimeCredentials?.token?.trim() }
-            _apiKey = runtimeCredentials?.apiKey ?: configs?.apiKey ?: ""
-            _sourceId = tokenClaims?.source ?: runtimeCredentials?.sourceId ?: configs?.sourceId ?: ""
-            _organizationId = tokenClaims?.org ?: runtimeCredentials?.organizationId ?: configs?.organizationId ?: ""
-            _projectId = tokenClaims?.project ?: runtimeCredentials?.projectId ?: configs?.projectId ?: ""
+            _sourceToken = (runtimeToken ?: configs?.sourceToken)?.trim()?.takeIf { isShortSourceToken(it) }
 
             autocaptureOptions =
                 AutocaptureOptions(
@@ -236,64 +197,20 @@ class ConfigManagerService
         }
 
         /**
-         * True when all four credentials were found in intempt-config.json.
-         *
-         * A missing or unparseable asset leaves every one of them an empty string — the SDK then
-         * runs, queues events, and posts them with no Authorization header, so everything 401s and
-         * is dropped. Nothing fails at startup, which is what made a missing config asset look
-         * like a healthy SDK. [com.intempt.core.Intempt.initialize] checks this and reports false.
+         * True when a valid short token was found. Without one the SDK would queue events and post
+         * them unauthenticated, every batch 401s and is dropped, and nothing fails at startup:
+         * [com.intempt.core.Intempt.initialize] checks this and reports false.
          */
         val isConfigured: Boolean
-            get() =
-                (_apiKey.isNotBlank() || _sourceToken != null) &&
-                    (
-                        isBareToken ||
-                            (_sourceId.isNotBlank() && _organizationId.isNotBlank() && _projectId.isNotBlank())
-                    )
+            get() = _sourceToken != null
 
-        /** Names the credentials that are missing, for a log line a customer can act on. */
-        internal fun missingCredentials(): List<String> =
-            buildList {
-                if (_apiKey.isBlank() && _sourceToken == null) add("apiKey")
-                if (!isBareToken && _sourceId.isBlank()) add("sourceId")
-                if (!isBareToken && _organizationId.isBlank()) add("organizationId")
-                if (!isBareToken && _projectId.isBlank()) add("projectId")
-            }
-
-        /**
-         * The app-identity header sent with a token, so the server can tell which mobile app a
-         * source token is used from (contracts.md C-7.2, PROPOSED). Empty on the apiKey path.
-         */
+        /** Sent on every request so the gateway can check the app against the source's `appIds`. */
         val appIdHeaders: Map<String, String>
-            get() = if (_sourceToken != null) mapOf(APP_ID_HEADER to context.packageName) else emptyMap()
+            get() = mapOf(APP_ID_HEADER to context.packageName)
 
-        /** `Source <token>` when a token is configured, otherwise the legacy `Basic` value. */
-        fun authorization(): String = _sourceToken?.let { "Source $it" } ?: "Basic ${token()}"
+        fun authorization(): String = "Source ${_sourceToken.orEmpty()}"
 
         fun authHeaders(): Map<String, String> = mapOf("Authorization" to authorization()) + appIdHeaders
-
-        fun token(): String {
-            if (_apiKey.isEmpty()) return ""
-
-            // An API key is "<username>.<password>". A key without a dot used to reach the
-            // destructuring below, where split(".") yields one element and the assignment to
-            // `password` throws IndexOutOfBoundsException — from inside the auth path, on a
-            // typo'd key. Checked rather than caught, so the log line says what is wrong.
-            val parts = _apiKey.split(".")
-            if (parts.size != 2 || parts[0].isBlank() || parts[1].isBlank()) {
-                Log.e(
-                    "Intempt",
-                    "The apiKey in intempt-config.json is malformed: it must be \"<id>.<secret>\". " +
-                        "No Authorization header can be built, so every event will be rejected.",
-                )
-                return ""
-            }
-            val (username, password) = parts
-            // android.util.Base64 (API 1), not java.util.Base64 (API 26). This is the auth
-            // path — on API 21-25 the java.util version throws and every request fails.
-            // NO_WRAP is required: the default inserts newlines, which corrupts an HTTP header.
-            return Base64.encodeToString("$username:$password".toByteArray(), Base64.NO_WRAP)
-        }
 
         private fun getConfigs(): ConfigResult {
             return try {
@@ -306,15 +223,14 @@ class ConfigManagerService
                 val json = String(buffer, Charsets.UTF_8)
 
                 val jsonObject = JSONObject(json)
-                val authObject = jsonObject.getJSONObject(ConfigKeys.Auth.key)
                 val optionsObject = jsonObject.getJSONObject(ConfigKeys.Options.key)
 
                 val configs =
                     IntemptConfigs(
-                        apiKey = authObject.getString(ConfigKeys.ApiKey.key),
-                        sourceId = authObject.getString(ConfigKeys.SourceId.key),
-                        organizationId = authObject.getString(ConfigKeys.OrganizationId.key),
-                        projectId = authObject.getString(ConfigKeys.ProjectId.key),
+                        sourceToken =
+                            jsonObject.optJSONObject(ConfigKeys.Auth.key)
+                                ?.optString(ConfigKeys.SourceToken.key)
+                                ?.takeIf { it.isNotBlank() },
                     )
 
                 val options =
@@ -349,10 +265,3 @@ class ConfigManagerService
             }
         }
     }
-
-internal fun flagsRouteUrl(
-    apiUrl: String,
-    organizationId: String,
-    projectId: String,
-    route: String,
-): String = "$apiUrl/v1/$organizationId/projects/$projectId/flags/$route"

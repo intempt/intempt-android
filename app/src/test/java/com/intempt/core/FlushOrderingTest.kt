@@ -296,7 +296,6 @@ class FlushOrderingTest {
                     pageId = "p1",
                     profileId = "profile-1",
                     action = "reject",
-                    sourceId = "src-1",
                     validUntil = System.currentTimeMillis() + 1000,
                 )
             svc.emitEvent(IntemptEvent(name = "consent", type = "consent", payload = arrayOf(consent)))

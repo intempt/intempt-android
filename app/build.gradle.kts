@@ -294,10 +294,7 @@ android {
                 "intempt.prodTests",
                 (project.findProperty("intempt.prodTests") as String? ?: "false"),
             )
-            it.systemProperty("intempt.apiKey", cred("intempt.apiKey", "INTEMPT_API_KEY"))
-            it.systemProperty("intempt.organization", cred("intempt.organization", "INTEMPT_ORGANIZATION_ID"))
-            it.systemProperty("intempt.project", cred("intempt.project", "INTEMPT_PROJECT_ID"))
-            it.systemProperty("intempt.sourceId", cred("intempt.sourceId", "INTEMPT_SOURCE_ID"))
+            it.systemProperty("intempt.sourceToken", cred("intempt.sourceToken", "INTEMPT_SOURCE_TOKEN"))
 
             // Robolectric fetches its android-all jars at test time, outside Gradle's repositories.
             // Maven Central answers the CI runners' shared egress IP with 429, so it reads the same

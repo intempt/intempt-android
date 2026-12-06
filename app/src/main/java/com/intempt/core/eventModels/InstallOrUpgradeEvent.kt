@@ -2,7 +2,6 @@
 
 package com.intempt.core.eventModels
 
-import com.intempt.core.services.ConfigManagerService
 import com.intempt.core.types.AppVisibilityState
 import com.intempt.core.types.IntemptEventProvider
 
@@ -22,7 +21,6 @@ internal class InstallOrUpgradeEvent(
     private val appVisibilityState: AppVisibilityState,
     private val isUpgrade: Boolean,
     private val token: String,
-    private val config: ConfigManagerService,
     /**
      * Why the event was sent, when it is not an install or upgrade: `"logout"` or `"reset"` on the
      * push-token release (INT-5964). Absent from `data` otherwise, so ordinary install/upgrade
@@ -52,7 +50,7 @@ internal class InstallOrUpgradeEvent(
                 ) + reason?.let { mapOf("reason" to it) }.orEmpty(),
             "userAttributes" to
                 mapOf(
-                    "fcm_token_" + config.sourceId to token,
+                    "fcm_token" to token,
                 ),
         )
     }
@@ -75,7 +73,7 @@ internal class InstallOrUpgradeEvent(
                     reason: $reason,
                 },
                 userAttributes: {
-                    fcm_token_${config.sourceId}: $token
+                    fcm_token: $token
                 }
             }
         """
@@ -100,7 +98,6 @@ internal class InstallOrUpgradeEvent(
             appVisibilityState == other.appVisibilityState &&
             isUpgrade == other.isUpgrade &&
             token == other.token &&
-            config == other.config &&
             reason == other.reason
     }
 
@@ -117,7 +114,6 @@ internal class InstallOrUpgradeEvent(
         result = 31 * result + appVisibilityState.hashCode()
         result = 31 * result + isUpgrade.hashCode()
         result = 31 * result + token.hashCode()
-        result = 31 * result + config.hashCode()
         result = 31 * result + reason.hashCode()
         return result
     }

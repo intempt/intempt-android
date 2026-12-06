@@ -34,7 +34,7 @@ import javax.inject.Singleton
  *  - [com.intempt.core.Intempt.initialize] reports that initialization failed. That message exists
  *    to tell a customer the SDK is dead, and gating it behind a logging flag that defaults to off
  *    means the one line they need is the one line they never see.
- *  - [ConfigManagerService] reports a malformed `apiKey`. It cannot use this service: this service
+ *  - [ConfigManagerService] reads the config asset. It cannot use this service: this service
  *    depends on it, so the wiring is circular — and more to the point, a failure to read the config
  *    is a failure to know whether logging is enabled.
  *
