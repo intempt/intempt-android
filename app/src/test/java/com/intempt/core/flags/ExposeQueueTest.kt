@@ -66,6 +66,29 @@ class ExposeQueueTest {
     }
 
     @Test
+    fun `exposures queued for one identity are never posted under another`() {
+        val other = FlagIdentity("prof-2", null, "sess-2")
+        queue.flag(who, "a", 1)
+        queue.flag(other, "b", 2)
+        tick()
+
+        assertEquals(2, bodies.size)
+        val first = bodies.single { it.contains("\"key\":\"a\"") }
+        val second = bodies.single { it.contains("\"key\":\"b\"") }
+        assertTrue(first.contains("prof-1") && !first.contains("prof-2"))
+        assertTrue(second.contains("prof-2") && !second.contains("prof-1"))
+    }
+
+    @Test
+    fun `a rotated identity exposes the same flag again`() {
+        queue.flag(who, "a", 1)
+        tick()
+        queue.flag(FlagIdentity("prof-2", null, "sess-2"), "a", 1)
+
+        assertEquals(1, timers.size)
+    }
+
+    @Test
     fun `more than a batch leaves in several requests`() {
         repeat(ExposeBatcher.MAX_BATCH + 5) { queue.flag(who, "k$it", 1) }
 

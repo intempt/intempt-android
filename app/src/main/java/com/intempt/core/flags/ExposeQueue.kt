@@ -23,35 +23,44 @@ internal class ExposeQueue(
     private val post: suspend (body: String) -> FlagHttpResponse,
     private val schedule: (Long, () -> Unit) -> Cancellable,
     private val launch: (suspend () -> Unit) -> Unit,
-    private val batcher: ExposeBatcher = ExposeBatcher(),
+    private val newBatcher: () -> ExposeBatcher = { ExposeBatcher() },
 ) {
+    /**
+     * One batcher per visitor: a batch is posted under the identity that earned its exposures, and
+     * a rotated identity (logOut/reset) is not blocked by the previous one's dedupe set.
+     */
+    private class Lane(
+        val who: FlagIdentity,
+        val batcher: ExposeBatcher,
+    )
+
     private val flushLock = Any()
     private var flushTimer: Cancellable? = null
-
-    @Volatile
-    private var lastIdentity: FlagIdentity? = null
+    private val lanes = LinkedHashMap<String, Lane>()
 
     fun flag(
         who: FlagIdentity,
         key: String,
         variationId: Long,
-    ) = queue(who) { batcher.addFlag(key, variationId) }
+    ) = queue(who) { it.addFlag(key, variationId) }
 
     fun experience(
         who: FlagIdentity,
         experienceId: String,
         variantId: String?,
         variantKey: String?,
-    ) = queue(who) { batcher.addExperience(experienceId, variantId, variantKey) }
+    ) = queue(who) { it.addExperience(experienceId, variantId, variantKey) }
 
     private fun queue(
         who: FlagIdentity,
-        add: () -> Boolean,
+        add: (ExposeBatcher) -> Boolean,
     ) {
-        lastIdentity = who
-        if (!add()) return
+        if (!add(laneFor(who).batcher)) return
         startTimer()
     }
+
+    private fun laneFor(who: FlagIdentity): Lane =
+        synchronized(lanes) { lanes.getOrPut(who.cacheKey("")) { Lane(who, newBatcher()) } }
 
     private fun startTimer() {
         synchronized(flushLock) {
@@ -62,12 +71,14 @@ internal class ExposeQueue(
 
     private suspend fun flush() {
         synchronized(flushLock) { flushTimer = null }
-        val items = batcher.drain()
-        if (items.isEmpty()) return
-        val who = lastIdentity ?: return
-        val response = post(exposeBatchBody(who, items).toString())
-        if (response.status !in HTTP_OK_MIN..HTTP_OK_MAX && retryable(response.status)) batcher.requeue(items)
-        if (batcher.size > 0) startTimer()
+        val all = synchronized(lanes) { lanes.values.toList() }
+        for (lane in all) {
+            val items = lane.batcher.drain()
+            if (items.isEmpty()) continue
+            val response = post(exposeBatchBody(lane.who, items).toString())
+            if (response.status !in HTTP_OK_MIN..HTTP_OK_MAX && retryable(response.status)) lane.batcher.requeue(items)
+        }
+        if (all.any { it.batcher.size > 0 }) startTimer()
     }
 
     private fun retryable(status: Int) = status == 0 || status == HTTP_TOO_MANY_REQUESTS || status >= HTTP_SERVER_ERROR
