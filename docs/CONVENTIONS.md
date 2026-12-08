@@ -33,16 +33,21 @@ supersession is not waiting on #8.
 `FlagReason`, `disableExposure` and `onFlagError` are public in every SDK, and the instance flag
 surface matches the singleton's.
 
-**Superseded by SDK-ALIGN (Beso 2026-11-27, D13/D20):** the flag surface reads the `/flags` routes
-only and `choose()` reads experiments and personalizations over `/optimization/choose-api`; the
-reference is intempt-node `feature/feature-flags-node` ffc4df6. The rules below are updated to it.
+**Superseded 2026-12-06 (Beso, plan.md Decisions 6 Dec items 17, 22, 30):** flags are read from the
+`flags` object of `POST /v1/choose` and exposure is sent to `POST /v1/expose`. The `/flags/*` routes
+named in the SDK-ALIGN text of 2026-11-27 (D13/D20) are history; the reference is no longer
+intempt-node `feature/feature-flags-node`.
 
 ## The rules that come from the contract
 
-- **Flags and experiments are separate calls (D13, D20).** `variation*`, `variationDetail` and
-  `allFlags` read flags over `/flags/evaluate`, `/flags/all` and `/flags/expose` and never fall back
-  to choose-api. Experiments and personalizations are read with the one `choose(names, groups)`,
-  which returns the served `Choice`s. Before SDK-ALIGN `variation` resolved any key over choose-api.
+- **Flags are read from the `flags` object of `POST /v1/choose` (6 Dec decisions 17, 22, 30).**
+  `variation*`, `variationDetail` and `allFlags` send one `/v1/choose` with `exposure: false` and
+  read the `flags` map of the answer; `names` limits it to the keys asked for. There is no
+  `/flags/evaluate`, `/flags/all` or stream route here. `choose(names, groups)` serves experiments
+  and personalizations from the same route and returns the `Choice`s. Exposure is client side: a
+  read queues it and the queue sends batches to `/v1/expose`. A choice the answer serves without an
+  `experienceId` cannot be reported that way; the SDK logs one warning for it instead of dropping it
+  silently.
 - **A wrong-typed value falls back; it is never coerced.** A flag configured as a string and read as
   a boolean returns the caller's default, not `true`. Coercion makes a misconfiguration look like a
   deliberate value.
@@ -61,7 +66,10 @@ reference is intempt-node `feature/feature-flags-node` ffc4df6. The rules below 
   `choose()` is the exception, as in Node: a malformed `names`/`groups` entry throws, every runtime
   failure returns an empty list.
 
-## Flag cache and stream (F15, client SDKs use the server contract)
+## Flag cache and stream (F15) — history, superseded 2026-12-06
+
+Flags are read per call from `/v1/choose` and there is no stream; this section describes the
+earlier `/flags/*` design and is kept only so the cache rules are not lost.
 
 - One `/flags/stream` SSE connection per instance, opened by the first single read, reconnecting
   with a backoff of 1 s doubling to 60 s. It closes when the app goes to the background
@@ -70,14 +78,15 @@ reference is intempt-node `feature/feature-flags-node` ffc4df6. The rules below 
   drops the named keys at once. Without it every read asks the server.
 - A failed read (timeout, network, 5xx, parse) serves the last known value for up to 24 h with
   reason `CACHED`. A 401/403/400/404 never does, and a 404 or a served null forgets the entry.
-- `allFlags` records nothing; reading a served key's value from the returned map sends
-  `/flags/expose` once for that map. `keys`, `containsKey` and `size` record nothing.
+- `allFlags` records nothing; reading a served key's value from the returned map queues one
+  `/v1/expose` exposure for that map. `keys`, `containsKey` and `size` record nothing.
   `FlagMap.peek`/`snapshot` read without recording; `FlagMap.expose(key)` records once per map,
   for a bridge that copies the values first (PLAN §7 item 5).
 
-## Credentials — OPEN, not settled
+## Credentials — decided 2026-12-06 (Beso); EXP-SERVE-004 conformance is still Sid's
 
-**Do not read the paragraph below as a ruling. It is the open question.**
+The SDK scheme is ruled: `Authorization: Source <token>` plus `X-Intempt-App-Id` (see the 2026-12-06
+paragraph below). What follows is the D4 history and the part that is still open.
 
 `brain/product/specs/experiences/experiences-spec.md` records **D4 — "Does the server evaluation
 endpoint require a credential?"** as unruled, with *"No recommendation. This is Sid's or the
@@ -94,9 +103,9 @@ The two positions:
 - Review asked for that to be removed and the call made with an API key instead. The spec states
   plainly that the two are not compatible.
 
-**Changed 2026-12-06 (plan.md Decisions 6 Dec items 7, 17):** the SDK now sends only the per-source
+**Decided 2026-12-06 (Beso; plan.md Decisions 6 Dec items 7, 17):** the SDK sends only the per-source
 short token, `Authorization: Source <token>`, plus the app's package name as `X-Intempt-App-Id`
-(`ConfigManagerService`). That moves the credential decision, not D4: whether a short source token
+(`ConfigManagerService`). This is the agreed client scheme; it is not a D4 ruling: whether a short source token
 satisfies `EXP-SERVE-004` is still Sid's. The block below is the pre-change header, kept as history.
 
 **What this SDK sent before that change**, `core/services/HttpManagerService.kt`:

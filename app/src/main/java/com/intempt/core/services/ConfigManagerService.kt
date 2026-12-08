@@ -15,6 +15,7 @@ import com.intempt.core.types.IntemptConfigs
 import com.intempt.core.types.IntemptOptions
 import com.intempt.core.types.IntemptRuntimeOptions
 import com.intempt.core.types.isShortSourceToken
+import com.intempt.core.types.sourceAuthorization
 import org.json.JSONObject
 import java.io.InputStream
 import javax.inject.Inject
@@ -208,7 +209,7 @@ class ConfigManagerService
         val appIdHeaders: Map<String, String>
             get() = mapOf(APP_ID_HEADER to context.packageName)
 
-        fun authorization(): String = "Source ${_sourceToken.orEmpty()}"
+        fun authorization(): String = sourceAuthorization(_sourceToken)
 
         fun authHeaders(): Map<String, String> = mapOf("Authorization" to authorization()) + appIdHeaders
 

@@ -100,17 +100,13 @@ internal class FlagsService
 
         suspend fun all(context: FlagContext): FlagMap = reader.all(context)
 
-        /** Reports the exposure of each choice handed to the app; a choice without an experience id counts nothing. */
+        private val choiceExposer = ChoiceExposer(exposures) { logger.warn(it) }
+
+        /** Reports each choice handed to the app; one without an experience id is named in a warning. */
         fun exposeChoices(
             context: FlagContext,
             choices: List<Choice>,
-        ) {
-            val who = identityOf(context)
-            for (choice in choices) {
-                val experienceId = choice.experienceId ?: continue
-                exposures.experience(who, experienceId.toString(), choice.variantId?.toString(), null)
-            }
-        }
+        ) = choiceExposer.expose(identityOf(context), choices)
 
         fun forget() = reader.forget()
     }

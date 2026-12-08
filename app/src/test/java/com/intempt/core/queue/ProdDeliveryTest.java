@@ -60,9 +60,9 @@ public class ProdDeliveryTest {
         return "https://api.intempt.com/v1/track";
     }
 
-    /** The auth header exactly as ConfigManagerService builds it: {@code Source <short token>}. */
+    /** The auth header, from the same production function ConfigManagerService uses. */
     private static String authHeader() {
-        return "Source " + prop("intempt.sourceToken");
+        return com.intempt.core.types.SourceTokenKt.sourceAuthorization(prop("intempt.sourceToken"));
     }
 
     /** One event in the envelope shape TrackPayloadBuilder produces. */

@@ -64,6 +64,11 @@ internal class ExposeQueue(
             lanes.getOrPut(who.cacheKey("")) { Lane(who, newBatcher()) }
         }
 
+    /** logOut()/reset(): the dedupe sets of every lane are emptied; queued items still go out. */
+    fun forget() {
+        synchronized(lanes) { lanes.values.forEach { it.batcher.forgetSent() } }
+    }
+
     private fun startTimer() {
         synchronized(flushLock) {
             if (flushTimer != null) return
@@ -84,4 +89,32 @@ internal class ExposeQueue(
     }
 
     private fun retryable(status: Int) = status == 0 || status == HTTP_TOO_MANY_REQUESTS || status >= HTTP_SERVER_ERROR
+}
+
+/** Reports the choices the app was handed; names, once, the ones that cannot be reported. */
+internal class ChoiceExposer(
+    private val queue: ExposeQueue,
+    private val warn: (String) -> Unit,
+) {
+    @Volatile private var warned = false
+
+    fun expose(
+        who: FlagIdentity,
+        choices: List<com.intempt.core.types.Choice>,
+    ) {
+        for (choice in choices) {
+            val experienceId = choice.experienceId
+            if (experienceId == null) {
+                if (!warned) {
+                    warned = true
+                    warn(
+                        "choice \"${choice.name}\" came without an experienceId, so its exposure cannot be reported " +
+                            "through /v1/expose",
+                    )
+                }
+                continue
+            }
+            queue.experience(who, experienceId.toString(), choice.variantId?.toString(), null)
+        }
+    }
 }

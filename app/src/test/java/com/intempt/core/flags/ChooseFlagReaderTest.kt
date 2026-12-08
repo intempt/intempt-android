@@ -333,4 +333,20 @@ class ChooseFlagReaderTest {
             assertNull(hooked.single().key)
             assertEquals(FlagErrorKind.SERVER, hooked.single().kind)
         }
+
+    @Test
+    fun `forget clears the exposure dedupe so the next person is exposed`() =
+        runBlocking<Unit> {
+            answer(200, flagAnswer("k", "\"on\""))
+            answer(200, flagAnswer("k", "\"on\""))
+            reader.detail("k", ctx, "off")
+            runExposes()
+            val first = exposeBodies.size
+
+            reader.forget()
+            reader.detail("k", ctx, "off")
+            runExposes()
+
+            assertEquals(first + 1, exposeBodies.size)
+        }
 }

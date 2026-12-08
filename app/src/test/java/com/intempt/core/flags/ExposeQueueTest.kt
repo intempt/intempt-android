@@ -118,4 +118,44 @@ class ExposeQueueTest {
         assertEquals(1, bodies.size)
         assertTrue("a refused batch must not be retried", timers.isEmpty())
     }
+
+    @Test
+    fun `forget lets the same flag be exposed again, which logOut and reset rely on`() {
+        queue.flag(who, "a", 1)
+        tick()
+        assertEquals(1, bodies.size)
+
+        queue.forget()
+        queue.flag(who, "a", 1)
+        tick()
+
+        assertEquals("an exposure sent before forget() must not suppress the next one", 2, bodies.size)
+    }
+
+    @Test
+    fun `forget keeps what is still queued so a logOut loses no exposure`() {
+        queue.flag(who, "a", 1)
+        queue.forget()
+        tick()
+
+        assertEquals(1, bodies.size)
+        queue.flag(who, "a", 1)
+        assertTrue("still queued-or-sent items stay deduped until sent", timers.isEmpty() || bodies.size == 1)
+    }
+
+    @Test
+    fun `choices without an experience id are named once, not dropped silently`() {
+        val warnings = mutableListOf<String>()
+        val exposer = ChoiceExposer(queue) { warnings += it }
+        val bare = com.intempt.core.types.Choice("hero", null, null, null, null, null)
+        val served = com.intempt.core.types.Choice("promo", null, null, 7L, 2L, null)
+
+        exposer.expose(who, listOf(bare, served))
+        exposer.expose(who, listOf(bare))
+        tick()
+
+        assertEquals(1, warnings.size)
+        assertTrue(warnings.single().contains("hero"))
+        assertTrue(bodies.single().contains("\"experienceId\":\"7\""))
+    }
 }

@@ -42,7 +42,10 @@ internal class ChooseFlagReader(
     private val warnings = WarnOnce(warn)
 
     /** Drops every cached answer: the person on this device changed. */
-    fun forget() = cache.clear()
+    fun forget() {
+        cache.clear()
+        exposures.forget()
+    }
 
     suspend fun detail(
         key: String,

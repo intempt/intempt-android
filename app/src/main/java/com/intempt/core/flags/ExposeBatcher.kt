@@ -48,6 +48,13 @@ internal class ExposeBatcher {
             added
         }
 
+    /** Forgets what was already sent so the next visitor is exposed; what is still queued stays deduped. */
+    fun forgetSent() =
+        synchronized(lock) {
+            val pending = queue.mapTo(HashSet()) { it.dedupeKey }
+            seen.retainAll(pending)
+        }
+
     fun drain(): List<ExposeItem> =
         synchronized(lock) {
             val batch = ArrayList<ExposeItem>(minOf(queue.size, MAX_BATCH))
