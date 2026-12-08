@@ -94,7 +94,12 @@ The two positions:
 - Review asked for that to be removed and the call made with an API key instead. The spec states
   plainly that the two are not compatible.
 
-**What this SDK actually sends today**, `core/services/HttpManagerService.kt`:
+**Changed 2026-12-06 (plan.md Decisions 6 Dec items 7, 17):** the SDK now sends only the per-source
+short token, `Authorization: Source <token>`, plus the app's package name as `X-Intempt-App-Id`
+(`ConfigManagerService`). That moves the credential decision, not D4: whether a short source token
+satisfies `EXP-SERVE-004` is still Sid's. The block below is the pre-change header, kept as history.
+
+**What this SDK sent before that change**, `core/services/HttpManagerService.kt`:
 
 ```kotlin
 val authHeader = "Basic ${config.token()}"
