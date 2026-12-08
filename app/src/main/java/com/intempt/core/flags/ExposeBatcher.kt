@@ -26,7 +26,7 @@ internal class ExposeItem(
 internal class ExposeBatcher {
     private val lock = Any()
     private val queue = ArrayDeque<ExposeItem>()
-    private val seen = HashSet<String>()
+    private val seen = LinkedHashSet<String>()
 
     val size: Int get() = synchronized(lock) { queue.size }
 
@@ -36,17 +36,34 @@ internal class ExposeBatcher {
         variantKey: String?,
     ): Boolean = enqueue(ExposeItem(experienceId, variantId, variantKey, null, null))
 
+    /**
+     * [oncePerMap] is for an exposure the caller already limits to once per FlagMap: it is skipped
+     * only while an identical one is still queued, so a new map exposes what an earlier map sent.
+     */
     fun addFlag(
         key: String,
         variationId: Long,
-    ): Boolean = enqueue(ExposeItem(null, null, null, key, variationId))
+        oncePerMap: Boolean = false,
+    ): Boolean = enqueue(ExposeItem(null, null, null, key, variationId), oncePerMap)
 
-    private fun enqueue(item: ExposeItem): Boolean =
+    private fun enqueue(
+        item: ExposeItem,
+        oncePerMap: Boolean = false,
+    ): Boolean =
         synchronized(lock) {
-            val added = seen.add(item.dedupeKey)
+            val added =
+                if (oncePerMap) queue.none { it.dedupeKey == item.dedupeKey } else !seen.contains(item.dedupeKey)
             if (added) queue.addLast(item)
+            if (added || oncePerMap) remember(item.dedupeKey)
             added
         }
+
+    private fun remember(dedupeKey: String) {
+        seen.remove(dedupeKey)
+        seen.add(dedupeKey)
+        // Oldest first: a session that touches endless keys must not grow this set for the process life.
+        while (seen.size > MAX_SEEN) seen.remove(seen.first())
+    }
 
     /** Forgets what was already sent so the next visitor is exposed; what is still queued stays deduped. */
     fun forgetSent() =
@@ -66,6 +83,7 @@ internal class ExposeBatcher {
 
     companion object {
         const val MAX_BATCH = 100
+        const val MAX_SEEN = 1_000
     }
 }
 

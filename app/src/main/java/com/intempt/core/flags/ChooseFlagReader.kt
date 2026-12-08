@@ -150,7 +150,9 @@ internal class ChooseFlagReader(
             if (flag.hasValue && variationId != null) served[key] = variationId
         }
         // Always a FlagMap, even with nothing to expose: a bridge reaches peek/snapshot through the type.
-        return ExposingFlagMap(values) { key -> served.remove(key)?.let { exposures.flag(who, key, it) } }
+        return ExposingFlagMap(values) { key ->
+            served.remove(key)?.let { exposures.flag(who, key, it, oncePerMap = true) }
+        }
     }
 
     private fun answerable(
