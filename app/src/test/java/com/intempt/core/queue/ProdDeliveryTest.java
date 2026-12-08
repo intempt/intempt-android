@@ -60,9 +60,14 @@ public class ProdDeliveryTest {
         return "https://api.intempt.com/v1/track";
     }
 
-    /** The auth header, from the same production function ConfigManagerService uses. */
+    /** The QueueConfig the SDK builds in IntemptCoreModule.provideQueueConfig, not one made here. */
+    private static QueueConfig productionConfig() {
+        return ProductionQueueConfigKt.productionQueueConfig(
+                androidx.test.core.app.ApplicationProvider.getApplicationContext(), prop("intempt.sourceToken"));
+    }
+
     private static String authHeader() {
-        return com.intempt.core.types.SourceTokenKt.sourceAuthorization(prop("intempt.sourceToken"));
+        return productionConfig().getAuthorization();
     }
 
     /** One event in the envelope shape TrackPayloadBuilder produces. */
@@ -106,7 +111,7 @@ public class ProdDeliveryTest {
         assumeFalse("prod tests are opt-in; run with -Pintempt.prodTests=true", !enabled());
         assumeFalse("no prod credentials", !credentialsPresent());
 
-        QueueConfig config = new QueueConfig(trackUrl(), authHeader());
+        QueueConfig config = productionConfig();
 
         assertNotNull(
                 "QueueConfig must carry an Authorization value, or every batch 401s and is dropped",

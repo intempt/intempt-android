@@ -120,6 +120,16 @@ class ExposeQueueTest {
     }
 
     @Test
+    fun `a new map exposes a key an earlier map already sent`() {
+        queue.flag(who, "a", 1, oncePerMap = true)
+        tick()
+        queue.flag(who, "a", 1, oncePerMap = true)
+        tick()
+
+        assertEquals("once per map: the second map exposes again", 2, bodies.size)
+    }
+
+    @Test
     fun `forget lets the same flag be exposed again, which logOut and reset rely on`() {
         queue.flag(who, "a", 1)
         tick()

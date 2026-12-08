@@ -42,7 +42,8 @@ internal class ExposeQueue(
         who: FlagIdentity,
         key: String,
         variationId: Long,
-    ) = queue(who) { it.addFlag(key, variationId) }
+        oncePerMap: Boolean = false,
+    ) = queue(who) { it.addFlag(key, variationId, oncePerMap) }
 
     fun experience(
         who: FlagIdentity,

@@ -49,6 +49,27 @@ class ExposeBatcherTest {
     }
 
     @Test
+    fun `the sent history is bounded so a long session cannot grow it without limit`() {
+        val b = ExposeBatcher()
+        repeat(ExposeBatcher.MAX_SEEN + 50) {
+            b.addExperience("e$it", null, null)
+            b.drain()
+        }
+        assertTrue("the oldest sent exposure was evicted", b.addExperience("e0", null, null))
+        assertFalse("a recent one is still deduped", b.addExperience("e${ExposeBatcher.MAX_SEEN + 49}", null, null))
+    }
+
+    @Test
+    fun `a map exposure ignores what an earlier map sent but not what is still queued`() {
+        val b = ExposeBatcher()
+        b.addFlag("dark", 7)
+        assertFalse("still queued", b.addFlag("dark", 7, oncePerMap = true))
+        b.drain()
+        assertTrue("sent by an earlier map", b.addFlag("dark", 7, oncePerMap = true))
+        assertFalse("a plain read still dedupes against the process history", b.addFlag("dark", 7))
+    }
+
+    @Test
     fun `a failed send puts the items back`() {
         val b = ExposeBatcher()
         b.addExperience("e1", null, null)
