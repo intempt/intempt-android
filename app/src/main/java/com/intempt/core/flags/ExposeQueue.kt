@@ -59,7 +59,10 @@ internal class ExposeQueue(
         startTimer()
     }
 
-    private fun laneFor(who: FlagIdentity): Lane = synchronized(lanes) { lanes.getOrPut(who.cacheKey("")) { Lane(who, newBatcher()) } }
+    private fun laneFor(who: FlagIdentity): Lane =
+        synchronized(lanes) {
+            lanes.getOrPut(who.cacheKey("")) { Lane(who, newBatcher()) }
+        }
 
     private fun startTimer() {
         synchronized(flushLock) {
