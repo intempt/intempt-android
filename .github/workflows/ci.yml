@@ -8,6 +8,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 5 * * 1'
 
 # Prod ingestion credentials and e2e fixtures, from repository secrets. The build reads these
 # exact names (see sample/build.gradle.kts and app/build.gradle.kts), falling back to
@@ -670,6 +673,7 @@ jobs:
   # rest of the suite races live delivery again. Non-gating by CLAUDE.md §14.
   prod-e2e-on-device:
     name: Prod delivery on device (non-gating)
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: intempt-android-github-runner
     continue-on-error: true
     steps:
