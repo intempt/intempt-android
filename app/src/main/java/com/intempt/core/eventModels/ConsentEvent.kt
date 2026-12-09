@@ -12,7 +12,6 @@ internal open class ConsentEvent(
     private val email: String? = null,
     private val message: String? = null,
     private val category: String? = null,
-    private val sourceId: String,
     private val validUntil: Long,
     private val userId: String? = null,
 ) : IntemptEventProvider {
@@ -25,7 +24,6 @@ internal open class ConsentEvent(
 
         map["profileId"] = profileId
         map["timestamp"] = timestamp
-        map["sourceId"] = sourceId
         map["source"] = "android"
         map["validUntil"] = validUntil
         map["action"] = action

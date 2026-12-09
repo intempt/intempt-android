@@ -260,6 +260,11 @@ Two rules that produced real defects:
 
 ## Experiments, personalizations and flags are separate calls
 
+**Superseded 2026-12-06 (plan.md Decisions 6 Dec items 17, 22, 30):** the per-call SDKs read flags
+from the `flags` object of `POST /v1/choose` (`ChooseFlagReader`), with `exposure:false` and the
+exposure sent on read through `POST /v1/expose`. The paragraph below is the pre-6-Dec rule, kept
+for the history of D13/D20.
+
 `choose(names, groups)` reads experiments and personalizations over `/optimization/choose-api`;
 `variation*`/`allFlags` read flags over the `/flags` routes only and never fall back to choose-api
 (D13/D20, SDK-ALIGN 2026-11-27). `ModificationProvider`, `Intempt.experiment` and

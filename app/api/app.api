@@ -50,9 +50,9 @@ public final class com/intempt/core/Intempt {
 	public static final fun identify (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;)Z
 	public static synthetic fun identify$default (Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Z
 	public static final fun initialize (Landroid/content/Context;)Z
-	public static final fun initialize (Landroid/content/Context;Lcom/intempt/core/types/IntemptCredentials;)Z
-	public static final fun initialize (Landroid/content/Context;Lcom/intempt/core/types/IntemptCredentials;Ljava/lang/String;)Lcom/intempt/core/IntemptInstance;
-	public static final fun initialize (Landroid/content/Context;Lcom/intempt/core/types/IntemptCredentials;Ljava/lang/String;Lcom/intempt/core/types/IntemptRuntimeOptions;)Lcom/intempt/core/IntemptInstance;
+	public static final fun initialize (Landroid/content/Context;Ljava/lang/String;)Z
+	public static final fun initialize (Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Lcom/intempt/core/IntemptInstance;
+	public static final fun initialize (Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Lcom/intempt/core/types/IntemptRuntimeOptions;)Lcom/intempt/core/IntemptInstance;
 	public static final fun instance (Ljava/lang/String;)Lcom/intempt/core/IntemptInstance;
 	public static final fun isInitialized ()Z
 	public static final fun isOptedIn ()Z
@@ -347,6 +347,7 @@ public class com/intempt/core/queue/QueueConfig {
 	public fun getOfflineMode ()Lcom/intempt/core/queue/OfflineMode;
 	public fun getProxyServerInteractor ()Lcom/intempt/core/queue/ProxyServerInteractor;
 	public fun getSSLSocketFactory ()Ljavax/net/ssl/SSLSocketFactory;
+	public fun setExtraHeaders (Ljava/util/Map;)V
 	public fun setFlushInterval (I)V
 	public fun setLogSink (Lcom/intempt/core/queue/QueueConfig$QueueLogSink;)V
 	public fun setLoggingEnabled (Z)V
@@ -395,6 +396,10 @@ public class com/intempt/core/queue/RemoteService$ServiceUnavailableException : 
 	public fun getRetryAfter ()I
 }
 
+public abstract interface class com/intempt/core/types/AttestationProvider {
+	public abstract fun attest (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/intempt/core/types/AutocaptureOptions {
 	public fun <init> ()V
 	public fun <init> (Z)V
@@ -439,6 +444,7 @@ public final class com/intempt/core/types/Choice {
 	public final fun getGroup ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getReason ()Ljava/lang/String;
+	public final fun getSelectorName ()Ljava/lang/String;
 	public final fun getVariantId ()Ljava/lang/Long;
 	public fun toString ()Ljava/lang/String;
 }
@@ -556,23 +562,6 @@ public final class com/intempt/core/types/FlagReason : java/lang/Enum {
 public final class com/intempt/core/types/FlagReason$Companion {
 }
 
-public final class com/intempt/core/types/IntemptCredentials {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/intempt/core/types/IntemptCredentials;
-	public static synthetic fun copy$default (Lcom/intempt/core/types/IntemptCredentials;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/intempt/core/types/IntemptCredentials;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getOrganizationId ()Ljava/lang/String;
-	public final fun getProjectId ()Ljava/lang/String;
-	public final fun getSourceId ()Ljava/lang/String;
-	public fun hashCode ()I
-	public final fun isValid ()Z
-	public final fun problems ()Ljava/util/List;
-	public fun toString ()Ljava/lang/String;
-}
-
 public abstract class com/intempt/core/types/IntemptError {
 	public abstract fun getMessage ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
@@ -604,12 +593,6 @@ public final class com/intempt/core/types/IntemptError$ForbiddenEventName : com/
 public final class com/intempt/core/types/IntemptError$InvalidPropertyValue : com/intempt/core/types/IntemptError {
 	public fun <init> (Ljava/lang/String;)V
 	public final fun getKey ()Ljava/lang/String;
-	public fun getMessage ()Ljava/lang/String;
-}
-
-public final class com/intempt/core/types/IntemptError$MalformedApiKey : com/intempt/core/types/IntemptError {
-	public fun <init> (I)V
-	public final fun getLength ()I
 	public fun getMessage ()Ljava/lang/String;
 }
 

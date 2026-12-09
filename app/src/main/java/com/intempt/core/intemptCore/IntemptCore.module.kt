@@ -19,12 +19,12 @@ import com.intempt.core.services.StorageManagerService
 import com.intempt.core.services.UtilsService
 import com.intempt.core.services.eventPool.EventPoolManagerService
 import com.intempt.core.types.InstanceId
-import com.intempt.core.types.IntemptCredentials
 import com.intempt.core.types.IntemptError
 import com.intempt.core.types.IntemptRuntimeOptions
 import dagger.Component
 import dagger.Module
 import dagger.Provides
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Module(
@@ -35,8 +35,8 @@ import javax.inject.Singleton
 )
 internal class IntemptCoreModule(
     private val consumerContext: Context,
-    /** Null means "read assets/intempt-config.json", which is the pre-3.0 behaviour. */
-    private val runtimeCredentials: IntemptCredentials? = null,
+    /** Null means "read the token from assets/intempt-config.json". */
+    private val runtimeToken: String? = null,
     /**
      * Options supplied at runtime, overriding the asset file per field. Null means the asset file
      * decides everything, which is the pre-3.0 behaviour.
@@ -69,9 +69,10 @@ internal class IntemptCoreModule(
      */
     @Provides
     @Singleton
-    fun provideRuntimeCredentials(): IntemptCredentials? = runtimeCredentials
+    @Named(RUNTIME_TOKEN)
+    fun provideRuntimeToken(): String? = runtimeToken
 
-    /** Nullable for the same reason as [provideRuntimeCredentials]: the binding must exist. */
+    /** Nullable for the same reason as [provideRuntimeToken]: the binding must exist. */
     @Provides
     @Singleton
     fun provideRuntimeOptions(): IntemptRuntimeOptions? = runtimeOptions
@@ -144,14 +145,14 @@ internal class IntemptCoreModule(
         config: ConfigManagerService,
         logger: LoggerManagerService,
     ): QueueConfig {
-        // The Basic token, built exactly as HttpManagerService builds it for every other
+        // The Authorization value, built exactly as HttpManagerService builds it for every other
         // request. Without it the vendored transport posts unauthenticated and the gateway's
         // 401 is treated as an unrecoverable status, so the batch is deleted rather than
         // retried — a silent 100% loss.
         return traced("Intempt.provideQueueConfig") {
             QueueConfig(
                 config.eventsUrl,
-                "Basic ${config.token()}",
+                config.authorization(),
                 null,
                 false,
                 config.itemsInQueue,
@@ -161,6 +162,7 @@ internal class IntemptCoreModule(
                 CertificatePinning.sslSocketFactoryFor(config.certificatePins),
             ).also {
                 it.setLoggingEnabled(config.isLoggingEnabled)
+                it.setExtraHeaders(config.appIdHeaders)
 
                 // One destination for the whole SDK. Installed here because this is the only place that
                 // already wires the queue's logging, and doing it from LoggerManagerService's own
@@ -245,3 +247,6 @@ internal interface IntemptCoreComponent {
         fun create(intemptModule: IntemptCoreModule): IntemptCoreComponent
     }
 }
+
+/** Qualifier: InstanceId unboxes to String in release builds, so an unqualified String binding collides. */
+internal const val RUNTIME_TOKEN = "runtimeToken"

@@ -112,6 +112,7 @@ androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profi
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-kapt = { id="kotlin-kapt"}
 vanniktech-deployer = { id="com.vanniktech.maven.publish", version.ref = "vanniktech"}
 gradleup-nmcp= {id="com.gradleup.nmcp", version.ref="nmcp"}

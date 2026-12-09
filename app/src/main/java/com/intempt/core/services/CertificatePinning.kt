@@ -63,7 +63,7 @@ internal class CertificatePinningTrustManager(
             val spki = certificate.publicKey.encoded
             val digest = MessageDigest.getInstance("SHA-256").digest(spki)
             // android.util.Base64 (API 1), not java.util.Base64 (API 26) -- minSdk here is 23,
-            // same reasoning as ConfigManagerService.token(). NO_WRAP: no embedded newlines.
+            // same reasoning: java.util.Base64 would crash on API 23-25. NO_WRAP: no embedded newlines.
             return "sha256/" + Base64.encodeToString(digest, Base64.NO_WRAP)
         }
 

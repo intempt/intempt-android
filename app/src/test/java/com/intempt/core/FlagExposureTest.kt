@@ -11,16 +11,15 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * F32 hybrid exposure through the real transport: a single read records on `/flags/evaluate`, an
- * opted-out read and `allFlags` use `/flags/all`, which records nothing, and the first value read
- * from an `allFlags` map sends `/flags/expose` once. choose-api is never called for a flag (D20).
+ * Exposure on read through the real transport: every flag read asks `/v1/choose` (which records
+ * nothing), and a served value the app reads queues one batched `/v1/expose`. A `disableExposure`
+ * read queues none, and the first value read from an `allFlags` map queues its key once.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -37,37 +36,65 @@ class FlagExposureTest {
         return flagsServiceAt(stub.apiRoot)
     }
 
-    private fun flagPaths(): List<String> = server!!.paths.filter { !it.endsWith("/stream") }
+    private fun paths(): List<String> = server!!.paths.toList()
 
     private fun sent(index: Int = 0): JSONObject = JSONObject(server!!.bodies[index])
 
-    @Test
-    fun `a single read posts one key to flags evaluate with identity, device and session`() =
-        runBlocking<Unit> {
-            val flags = serving(200 to """{"key":"k","value":"on","variationId":3,"reason":"targeted"}""")
-
-            assertEquals("on", flags.detail("k", FlagContext(), "off").value)
-
-            assertEquals(listOf("/v1/o/projects/p/flags/evaluate"), flagPaths())
-            val body = sent()
-            assertEquals("k", body.getString("key"))
-            assertEquals("mobile", body.getString("device"))
-            assertEquals("sess-1", body.getString("sessionId"))
-            assertEquals("src-1", body.getJSONObject("identification").getString("sourceId"))
-            assertEquals("prof-1", body.getJSONObject("identification").getString("profileId"))
-            assertFalse(body.has("exposure"))
-        }
+    private fun awaitPaths(count: Int) {
+        val deadline = System.currentTimeMillis() + 6_000
+        while (paths().size < count && System.currentTimeMillis() < deadline) Thread.sleep(20)
+    }
 
     @Test
-    fun `an opted-out read asks flags all for that one key and still returns the value`() =
+    fun `a read posts to v1 choose with identity, device and session, records nothing and sends no sourceId`() =
         runBlocking<Unit> {
-            val flags = serving(200 to """{"flags":[{"key":"k","value":"on","variationId":3}]}""")
+            val flags = serving(200 to """{"flags":{"k":{"value":"on","variationId":3,"reason":"targeted"}}}""")
 
             assertEquals("on", flags.detail("k", FlagContext(), "off", disableExposure = true).value)
 
-            assertEquals(listOf("/v1/o/projects/p/flags/all"), flagPaths())
-            assertEquals("k", sent().getJSONArray("keys").getString(0))
-            assertFalse(sent().has("sessionId"))
+            assertEquals(listOf("/v1/choose"), paths())
+            val body = sent()
+            assertEquals("mobile", body.getString("device"))
+            assertEquals("sess-1", body.getString("sessionId"))
+            assertEquals("prof-1", body.getJSONObject("identification").getString("profileId"))
+            assertFalse(body.getJSONObject("identification").has("sourceId"))
+            assertEquals(false, body.get("exposure"))
+            assertFalse(body.has("names"))
+        }
+
+    @Test
+    fun `a read of a served value queues one expose for its variation`() =
+        runBlocking<Unit> {
+            val flags =
+                serving(
+                    200 to """{"flags":{"k":{"value":"on","variationId":3}}}""",
+                    200 to """{"flags":{"k":{"value":"on","variationId":3}}}""",
+                    200 to "{}",
+                )
+
+            assertEquals("on", flags.detail("k", FlagContext(), "off").value)
+            assertEquals("on", flags.detail("k", FlagContext(), "off").value)
+            awaitPaths(3)
+
+            assertEquals(listOf("/v1/choose", "/v1/choose", "/v1/expose"), paths())
+            val item = sent(2).getJSONArray("exposures").getJSONObject(0)
+            assertEquals("k", item.getString("key"))
+            assertEquals(3L, item.getLong("variationId"))
+            assertEquals(1, sent(2).getJSONArray("exposures").length())
+            Thread.sleep(200)
+            assertEquals(3, paths().size)
+        }
+
+    @Test
+    fun `a disableExposure read and a value of the wrong type queue no exposure`() =
+        runBlocking<Unit> {
+            val flags = serving(200 to """{"flags":{"k":{"value":"on","variationId":3,"valueType":"string"}}}""")
+
+            flags.detail("k", FlagContext(), "off", disableExposure = true)
+            flags.detail("k", FlagContext(), 1.0)
+            Thread.sleep(2_600)
+
+            assertEquals(listOf("/v1/choose", "/v1/choose"), paths())
         }
 
     @Test
@@ -76,27 +103,26 @@ class FlagExposureTest {
             val flags =
                 serving(
                     200 to
-                        """{"flags":[{"key":"a","value":1,"variationId":11},{"key":"b","value":2,"variationId":12}]}""",
+                        """{"flags":{"a":{"value":1,"variationId":11},"b":{"value":2,"variationId":12}}}""",
                     202 to "",
                 )
 
             val all = flags.all(FlagContext())
             assertEquals(setOf("a", "b"), all.keys)
-            assertEquals(listOf("/v1/o/projects/p/flags/all"), flagPaths())
-            assertFalse(sent().has("keys"))
+            assertEquals(listOf("/v1/choose"), paths())
 
             assertEquals(1L, all["a"])
             assertEquals(1L, all["a"])
-            val deadline = System.currentTimeMillis() + 5_000
-            while (flagPaths().size < 2 && System.currentTimeMillis() < deadline) Thread.sleep(20)
+            awaitPaths(2)
 
-            assertEquals(listOf("/v1/o/projects/p/flags/all", "/v1/o/projects/p/flags/expose"), flagPaths())
-            val expose = sent(1)
-            assertEquals("a", expose.getString("key"))
-            assertEquals(11L, expose.getLong("variationId"))
-            assertEquals("sess-1", expose.getString("sessionId"))
+            assertEquals(listOf("/v1/choose", "/v1/expose"), paths())
+            val items = sent(1).getJSONArray("exposures")
+            assertEquals(1, items.length())
+            assertEquals("a", items.getJSONObject(0).getString("key"))
+            assertEquals(11L, items.getJSONObject(0).getLong("variationId"))
+            assertEquals("sess-1", sent(1).getString("sessionId"))
             Thread.sleep(200)
-            assertEquals(2, flagPaths().size)
+            assertEquals(2, paths().size)
         }
 
     @Test
@@ -106,7 +132,7 @@ class FlagExposureTest {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) error("needs API 24, runs at ${Build.VERSION.SDK_INT}")
             val flags =
                 serving(
-                    200 to """{"flags":[{"key":"a","value":1,"variationId":11},{"key":"n","value":null}]}""",
+                    200 to """{"flags":{"a":{"value":1,"variationId":11},"n":{"value":null}}}""",
                     202 to "",
                 )
 
@@ -115,24 +141,23 @@ class FlagExposureTest {
             assertEquals(1L, all.getOrDefault("a", 0L))
             assertNull(all.getOrDefault("n", 9L))
             assertEquals(9L, all.getOrDefault("zzz", 9L))
-            val deadline = System.currentTimeMillis() + 5_000
-            while (flagPaths().size < 2 && System.currentTimeMillis() < deadline) Thread.sleep(20)
+            awaitPaths(2)
 
-            assertEquals(listOf("/v1/o/projects/p/flags/all", "/v1/o/projects/p/flags/expose"), flagPaths())
-            assertEquals("a", sent(1).getString("key"))
+            assertEquals(listOf("/v1/choose", "/v1/expose"), paths())
+            assertEquals("a", sent(1).getJSONArray("exposures").getJSONObject(0).getString("key"))
             Thread.sleep(200)
-            assertEquals(2, flagPaths().size)
+            assertEquals(2, paths().size)
         }
 
     @Test
-    fun `no flag read reaches choose-api`() =
+    fun `a refused exposure is dropped, not retried for ever`() =
         runBlocking<Unit> {
-            val flags = serving(200 to """{"flags":[]}""")
-            flags.detail("k", FlagContext(), 1.0)
-            flags.detail("k", FlagContext(), 1.0, disableExposure = true)
-            flags.all(FlagContext())
+            val flags = serving(200 to """{"flags":{"k":{"value":"on","variationId":3}}}""", 403 to "{}")
 
-            assertTrue(flagPaths().none { it.contains("choose") })
-            assertEquals(3, flagPaths().size)
+            flags.detail("k", FlagContext(), "off")
+            awaitPaths(2)
+            Thread.sleep(2_600)
+
+            assertEquals(listOf("/v1/choose", "/v1/expose"), paths())
         }
 }

@@ -183,17 +183,10 @@ class SdkRunsLocallyTest {
         // reader looks for is present and non-blank — a missing key makes ConfigManagerService
         // swallow its own exception and fall back to empty credentials, which produces
         // requests that 401 forever with no obvious cause.
-        for (key in listOf(
-            "INTEMPT_API_KEY",
-            "INTEMPT_SOURCE_ID",
-            "INTEMPT_ORGANIZATION_ID",
-            "INTEMPT_PROJECT_ID",
-        )) {
+        for (key in listOf("INTEMPT_SOURCE_TOKEN")) {
             assertTrue("$key is missing from the generated config", auth.has(key))
             assertTrue("$key is blank", auth.getString(key).isNotBlank())
         }
-        // token() splits the key on "." and Base64s it, so a key without a separator throws.
-        assertTrue("api key must contain a '.' separator", auth.getString("INTEMPT_API_KEY").contains("."))
     }
 
     /**

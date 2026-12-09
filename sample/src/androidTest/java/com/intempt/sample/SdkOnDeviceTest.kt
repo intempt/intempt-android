@@ -569,7 +569,7 @@ class SdkOnDeviceTest {
         )
         val configured = hasRealCredentials()
         Assume.assumeTrue(
-            "no real ingestion credentials in this build; set intempt.apiKey in local.properties",
+            "no real ingestion credentials in this build; set intempt.sourceToken in local.properties",
             configured,
         )
 
@@ -615,8 +615,7 @@ class SdkOnDeviceTest {
     private fun hasRealCredentials(): Boolean {
         val json = context().assets.open(CONFIG).bufferedReader().use { it.readText() }
         val auth = JSONObject(json).getJSONObject("auth")
-        return auth.getString("INTEMPT_API_KEY") != "sample-key-id.sample-key-secret" &&
-            auth.getString("INTEMPT_SOURCE_ID") != "sample-source"
+        return auth.getString("INTEMPT_SOURCE_TOKEN") != "000000000000000000000000"
     }
 
     private fun awaitCondition(

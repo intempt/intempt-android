@@ -2,27 +2,17 @@
 
 package com.intempt.core.flags
 
-import android.os.Handler
-import android.os.Looper
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
 import com.intempt.core.services.ConfigManagerService
 import com.intempt.core.services.HttpManagerService
 import com.intempt.core.services.LoggerManagerService
 import com.intempt.core.services.StorageManagerService
+import com.intempt.core.types.Choice
 import com.intempt.core.types.FlagContext
 import com.intempt.core.types.FlagDetail
 import com.intempt.core.types.FlagError
 import com.intempt.core.types.FlagErrorReporter
 import com.intempt.core.types.FlagMap
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.timeout
-import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.HttpHeaders
-import io.ktor.utils.io.readUTF8Line
+import com.intempt.core.types.buildChooseBody
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,13 +20,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The flag module's Android side (F33): wires [FlagEvaluator] to the shared transport, the stored
- * identity and the process lifecycle. Imports only core services, never tracking; see
+ * The flag module's Android side (F33): wires [ChooseFlagReader] and [ExposeQueue] to the shared
+ * transport and the stored identity. Imports only core services, never tracking; see
  * `FlagsModuleBoundaryTest`.
  */
 @Singleton
@@ -48,30 +37,32 @@ internal class FlagsService
         private val storage: StorageManagerService,
         private val logger: LoggerManagerService,
     ) {
-        // The handler keeps a failure in a background flag job (stream, exposure) from reaching the
-        // host app's default handler, which on Android kills the process.
+        // The handler keeps a failure in a background exposure job from reaching the host app's
+        // default handler, which on Android kills the process.
         private val scope =
             CoroutineScope(
                 SupervisorJob() + Dispatchers.IO +
                     CoroutineExceptionHandler { _, e -> logger.debug("flags: background job failed: ${e.message}") },
             )
 
-        private val evaluator =
-            FlagEvaluator(
-                post = { route, body ->
-                    val response =
-                        http.postChoose(config.flagsUrl(route), JSONObject(body), HttpManagerService.CHOOSE_TIMEOUT_MS)
-                    FlagHttpResponse(response.status, response.body, response.timedOut)
-                },
-                identity = { context ->
-                    FlagIdentity(
-                        sourceId = config.sourceId,
-                        profileId = context.profileId ?: storage.getProfileId(),
-                        userId = context.userId,
-                        sessionId = storage.getSessionId(),
-                    )
-                },
-                openStream = ::openStream,
+        private suspend fun post(
+            url: String,
+            body: JSONObject,
+        ): FlagHttpResponse {
+            val response = http.postChoose(url, body, HttpManagerService.CHOOSE_TIMEOUT_MS)
+            return FlagHttpResponse(response.status, response.body, response.timedOut)
+        }
+
+        private fun identityOf(context: FlagContext) =
+            FlagIdentity(
+                profileId = context.profileId ?: storage.getProfileId(),
+                userId = context.userId,
+                sessionId = storage.getSessionId(),
+            )
+
+        private val exposures =
+            ExposeQueue(
+                post = { body -> post(config.exposeUrl, JSONObject(body)) },
                 schedule = { delayMs, action ->
                     val job =
                         scope.launch {
@@ -81,27 +72,23 @@ internal class FlagsService
                     Cancellable { job.cancel() }
                 },
                 launch = { block -> scope.launch { block() } },
-                reporter = FlagErrorReporter({ config.sourceId }, { logger.error(it) }, { logger.debug(it) }),
+            )
+
+        private val reader =
+            ChooseFlagReader(
+                choose = { who ->
+                    post(config.chooseUrl, JSONObject(buildChooseBody(who.profileId, who.userId, null, who.sessionId)))
+                },
+                identity = ::identityOf,
+                exposures = exposures,
+                reporter = FlagErrorReporter({ logger.error(it) }, { logger.debug(it) }),
                 warn = { logger.warn(it) },
             )
 
-        init {
-            // addObserver must run on the main thread; initialize() may be called from any thread.
-            Handler(Looper.getMainLooper()).post {
-                runCatching {
-                    ProcessLifecycleOwner.get().lifecycle.addObserver(
-                        object : DefaultLifecycleObserver {
-                            override fun onStop(owner: LifecycleOwner) = evaluator.pause()
-                        },
-                    )
-                }.onFailure { logger.debug("flags: no process lifecycle, the stream stays open: ${it.message}") }
-            }
-        }
-
         var onFlagError: ((FlagError) -> Unit)?
-            get() = evaluator.reporter.hook
+            get() = reader.reporter.hook
             set(value) {
-                evaluator.reporter.hook = value
+                reader.reporter.hook = value
             }
 
         suspend fun detail(
@@ -109,52 +96,17 @@ internal class FlagsService
             context: FlagContext,
             defaultValue: Any?,
             disableExposure: Boolean = false,
-        ): FlagDetail = evaluator.detail(key, context, defaultValue, disableExposure)
+        ): FlagDetail = reader.detail(key, context, defaultValue, disableExposure)
 
-        suspend fun all(context: FlagContext): FlagMap = evaluator.all(context)
+        suspend fun all(context: FlagContext): FlagMap = reader.all(context)
 
-        fun forget() = evaluator.forget()
+        private val choiceExposer = ChoiceExposer(exposures) { logger.warn(it) }
 
-        /**
-         * `/flags/stream` on the shared client, with the request timeout lifted: the client-wide
-         * 30 s would cut the stream every 30 s. The socket (read) timeout stays, above the server's
-         * 15 s heartbeat, so a silent dead connection is noticed and reconnected.
-         */
-        private fun openStream(handlers: StreamHandlers): StreamHandle {
-            val job =
-                scope.launch {
-                    try {
-                        http.client.prepareGet(config.flagsUrl(FlagRoute.STREAM)) {
-                            header(HttpHeaders.Authorization, "Basic ${config.token()}")
-                            header(HttpHeaders.Accept, "text/event-stream")
-                            timeout {
-                                requestTimeoutMillis = HttpTimeout.INFINITE_TIMEOUT_MS
-                                socketTimeoutMillis = STREAM_READ_TIMEOUT_MS
-                            }
-                        }.execute { response ->
-                            if (response.status.value != HTTP_OK) {
-                                logger.debug("flags: stream answered ${response.status.value}")
-                                return@execute
-                            }
-                            handlers.onOpen()
-                            val channel = response.bodyAsChannel()
-                            val parser = SseParser()
-                            while (true) {
-                                val line = channel.readUTF8Line() ?: break
-                                parser.feed(line)?.let { handlers.onMessage(it.event, it.data) }
-                            }
-                        }
-                    } catch (e: IOException) {
-                        logger.debug("flags: stream closed: ${e.message}")
-                    } finally {
-                        handlers.onClose()
-                    }
-                }
-            return StreamHandle { job.cancel() }
-        }
+        /** Reports each choice handed to the app; one without an experience id is named in a warning. */
+        fun exposeChoices(
+            context: FlagContext,
+            choices: List<Choice>,
+        ) = choiceExposer.expose(identityOf(context), choices)
 
-        private companion object {
-            const val HTTP_OK = 200
-            const val STREAM_READ_TIMEOUT_MS = 45_000L
-        }
+        fun forget() = reader.forget()
     }

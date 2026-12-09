@@ -71,7 +71,7 @@ sourceSets {
             setSrcDirs(listOf("../app/src/main/java"))
             include("com/intempt/core/types/IntemptValue.kt")
             include("com/intempt/core/types/IntemptError.kt")
-            include("com/intempt/core/types/IntemptCredentials.kt")
+            include("com/intempt/core/types/SourceToken.kt")
             include("com/intempt/core/types/InstanceId.kt")
             include("com/intempt/core/types/Product.kt")
             include("com/intempt/core/types/ConsentAction.kt")
@@ -85,11 +85,14 @@ sourceSets {
             include("com/intempt/core/types/Flags.kt")
             include("com/intempt/core/types/Choice.kt")
             // SDK-ALIGN (PLAN §3): the flag module's decisions. FlagsService.kt is the Android glue
-            // (ktor, ProcessLifecycleOwner) and stays out; everything it wires is here.
+            // (ktor) and stays out; everything it wires is here.
             include("com/intempt/core/flags/FlagWire.kt")
             include("com/intempt/core/flags/FlagCache.kt")
-            include("com/intempt/core/flags/FlagStream.kt")
-            include("com/intempt/core/flags/FlagEvaluator.kt")
+            include("com/intempt/core/flags/ChooseWire.kt")
+            include("com/intempt/core/flags/ChooseFlagReader.kt")
+            include("com/intempt/core/flags/ExposeBatcher.kt")
+            include("com/intempt/core/flags/ExposeQueue.kt")
+            include("com/intempt/core/flags/ExposingFlagMap.kt")
             // 4.1.0: the Compose hit-test's one decision — which semantics node under the touch
             // point supplies `targetId` — is a pure tree walk over a tiny interface, kept free of
             // both android.* and androidx.compose.* so this gate can reach it. The Compose-typed
@@ -122,7 +125,7 @@ sourceSets {
             setSrcDirs(listOf("../app/src/test/java", "src/test/java"))
             include("com/intempt/core/types/IntemptValueTest.kt")
             include("com/intempt/core/types/InstanceIdTest.kt")
-            include("com/intempt/core/types/IntemptCredentialsTest.kt")
+            include("com/intempt/core/types/ShortSourceTokenTest.kt")
             include("com/intempt/core/types/ContractTypesTest.kt")
             include("com/intempt/core/types/FlagsTest.kt")
             include("com/intempt/core/types/ChooseBodyJsonTest.kt")
@@ -130,8 +133,9 @@ sourceSets {
             include("com/intempt/core/types/ChooseTest.kt")
             include("com/intempt/core/flags/FlagWireTest.kt")
             include("com/intempt/core/flags/FlagCacheTest.kt")
-            include("com/intempt/core/flags/FlagStreamTest.kt")
-            include("com/intempt/core/flags/FlagEvaluatorTest.kt")
+            include("com/intempt/core/flags/ChooseFlagReaderTest.kt")
+            include("com/intempt/core/flags/ExposeBatcherTest.kt")
+            include("com/intempt/core/flags/ExposeQueueTest.kt")
             include("com/intempt/core/flags/FlagMapTest.kt")
             include("com/intempt/core/autocapture/composeHitTest/SemanticsHitTest.kt")
             include("com/intempt/core/queue/ConsentSendOnceTest.kt")
@@ -148,7 +152,7 @@ dependencies {
     // serialization COMPILER plugin is deliberately not applied. Same catalog entry :app uses,
     // so there is no second version to drift.
     implementation(libs.kotlinx.serialization.json)
-    // FlagEvaluator suspends; same catalog entry :app exposes as `api`.
+    // ChooseFlagReader suspends; same catalog entry :app exposes as `api`.
     implementation(libs.kotlinx.coroutines.core)
 }
 
@@ -162,7 +166,7 @@ pitest {
         listOf(
             "com.intempt.core.types.IntemptValue*",
             "com.intempt.core.types.IntemptError*",
-            "com.intempt.core.types.IntemptCredentials*",
+            "com.intempt.core.types.SourceTokenKt*",
             "com.intempt.core.types.InstanceId*",
             "com.intempt.core.types.Product*",
             "com.intempt.core.types.ConsentAction*",
@@ -190,7 +194,7 @@ pitest {
         listOf(
             "com.intempt.core.types.IntemptValueTest",
             "com.intempt.core.types.InstanceIdTest",
-            "com.intempt.core.types.IntemptCredentialsTest",
+            "com.intempt.core.types.ShortSourceTokenTest",
             "com.intempt.core.types.ContractTypesTest",
             "com.intempt.core.types.FlagsTest",
             "com.intempt.core.types.ChooseBodyJsonTest",
@@ -198,8 +202,9 @@ pitest {
             "com.intempt.core.types.ChooseTest",
             "com.intempt.core.flags.FlagWireTest",
             "com.intempt.core.flags.FlagCacheTest",
-            "com.intempt.core.flags.FlagStreamTest",
-            "com.intempt.core.flags.FlagEvaluatorTest",
+            "com.intempt.core.flags.ChooseFlagReaderTest",
+            "com.intempt.core.flags.ExposeBatcherTest",
+            "com.intempt.core.flags.ExposeQueueTest",
             "com.intempt.core.flags.FlagMapTest",
             "com.intempt.core.autocapture.composeHitTest.SemanticsHitTest",
             "com.intempt.core.queue.HttpStatusPolicyTest",

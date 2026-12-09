@@ -5,7 +5,6 @@ import static org.junit.Assert.assertFalse;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.intempt.core.types.ConsentAction;
-import com.intempt.core.types.IntemptCredentials;
 import com.intempt.core.types.IntemptRuntimeOptions;
 import com.intempt.core.types.IntemptValue;
 import com.intempt.core.types.Product;
@@ -136,20 +135,11 @@ public class JavaInteropTest {
         assertEquals(Boolean.FALSE, attrs.get("trial").raw());
     }
 
-    /** Runtime credentials, the path a bridge or a white-label host uses. */
+    /** The runtime token, the path a bridge or a white-label host uses. */
     @Test
-    public void runtimeCredentialsAreConstructibleAndValidatableFromJava() {
-        final IntemptCredentials good = new IntemptCredentials("id.secret", "org", "proj", "src");
-        assertTrue(good.isValid());
-        assertTrue(good.problems().isEmpty());
-
-        final IntemptCredentials bad = new IntemptCredentials("no-separator", "org", "proj", "src");
-        assertFalse(bad.isValid());
-        assertFalse(
-                "a rejection message must not quote the key",
-                bad.problems().get(0).contains("no-separator"));
-
-        assertFalse(Intempt.initialize(ApplicationProvider.getApplicationContext(), bad));
+    public void aRuntimeTokenIsRefusedFromJavaUnlessItIsAShortSourceToken() {
+        assertFalse(Intempt.initialize(ApplicationProvider.getApplicationContext(), "id.secret"));
+        assertFalse(Intempt.initialize(ApplicationProvider.getApplicationContext(), "no-separator"));
     }
 
     /**
