@@ -11,13 +11,12 @@ package com.intempt.core.types
  * The case list is the cross-SDK contract's, so a React Native bridge can map one error taxonomy
  * to JavaScript rather than one per platform.
  *
- * ## Nothing here carries key material
+ * ## Nothing here carries the token
  *
- * [MalformedApiKey] reports a **length**, not the key. An SDK that refuses a bad credential by
- * echoing it puts that credential wherever the error goes — a crash reporter, a support ticket, a
- * screenshot of logcat. Three of the five Intempt SDKs leaked their key through some printing path
- * before anyone looked, so this is a rule rather than a preference. See [IntemptCredentials], which
- * redacts for the same reason.
+ * An SDK that refuses a bad credential by echoing it puts that credential wherever the error goes
+ * — a crash reporter, a support ticket, a screenshot of logcat. Three of the five Intempt SDKs
+ * leaked their key through some printing path before anyone looked, so this is a rule rather than
+ * a preference.
  *
  * ## Terminal versus retryable is a real distinction, not a severity label
  *
@@ -42,14 +41,6 @@ sealed class IntemptError {
      * [message] is a one-line description safe to log. It never contains a credential.
      */
     abstract val message: String
-
-    /** The API key was not `<id>.<secret>`. Reports [length] only — never the key itself. */
-    class MalformedApiKey(val length: Int) : IntemptError() {
-        override val message: String
-            get() =
-                "The API key is not in \"<id>.<secret>\" form (length $length). " +
-                    "No Authorization header can be built."
-    }
 
     /**
      * A required credential was blank.

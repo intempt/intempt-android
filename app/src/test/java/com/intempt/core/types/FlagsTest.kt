@@ -26,15 +26,16 @@ class FlagsTest {
     // ---- buildChooseBody ------------------------------------------------------------------
 
     @Test
-    fun `body carries sourceId, device and the named keys`() {
-        val body = buildChooseBody("src-1", "prof-1", null, listOf("a", "b"), "sess-1")
+    fun `body carries device, exposure false and the named keys, and no sourceId`() {
+        val body = buildChooseBody("prof-1", null, listOf("a", "b"), "sess-1")
 
         assertEquals("mobile", body["device"])
+        assertEquals(false, body["exposure"])
         assertEquals(listOf("a", "b"), body["names"])
 
         @Suppress("UNCHECKED_CAST")
         val id = body["identification"] as Map<String, Any>
-        assertEquals("src-1", id["sourceId"])
+        assertEquals(setOf("profileId"), id.keys)
         assertEquals("prof-1", id["profileId"])
     }
 
@@ -44,19 +45,19 @@ class FlagsTest {
      */
     @Test
     fun `null names omits the key entirely rather than sending an empty list`() {
-        val all = buildChooseBody("src-1", "prof-1", null, null, "sess-1")
+        val all = buildChooseBody("prof-1", null, null, "sess-1")
         assertTrue("names must be absent, not empty", !all.containsKey("names"))
 
-        val none = buildChooseBody("src-1", "prof-1", null, emptyList(), "sess-1")
+        val none = buildChooseBody("prof-1", null, emptyList(), "sess-1")
         assertEquals(emptyList<String>(), none["names"])
     }
 
     @Test
     fun `blank and null identifiers are omitted, not sent as empty strings`() {
         @Suppress("UNCHECKED_CAST")
-        val id = buildChooseBody("src-1", "   ", "", null, "sess-1")["identification"] as Map<String, Any>
+        val id = buildChooseBody("   ", "", null, "sess-1")["identification"] as Map<String, Any>
 
-        assertEquals(setOf("sourceId"), id.keys)
+        assertTrue(id.isEmpty())
     }
 
     /**
@@ -67,7 +68,7 @@ class FlagsTest {
     @Test
     fun `userId is sent when supplied, and it changes the derived identity`() {
         @Suppress("UNCHECKED_CAST")
-        val id = buildChooseBody("src-1", "prof-1", "user-9", null, "sess-1")["identification"] as Map<String, Any>
+        val id = buildChooseBody("prof-1", "user-9", null, "sess-1")["identification"] as Map<String, Any>
 
         assertEquals("user-9", id["userId"])
         assertEquals("prof-1", id["profileId"])
@@ -81,7 +82,7 @@ class FlagsTest {
      */
     @Test
     fun `sessionId is sent top-level with the SDK's session value`() {
-        val body = buildChooseBody("src-1", "prof-1", null, null, "sess-42")
+        val body = buildChooseBody("prof-1", null, null, "sess-42")
 
         assertEquals("sess-42", body["sessionId"])
 
@@ -96,8 +97,8 @@ class FlagsTest {
      */
     @Test
     fun `blank or null sessionId is omitted rather than sent`() {
-        assertTrue(!buildChooseBody("src-1", "prof-1", null, null, null).containsKey("sessionId"))
-        assertTrue(!buildChooseBody("src-1", "prof-1", null, null, "  ").containsKey("sessionId"))
+        assertTrue(!buildChooseBody("prof-1", null, null, null).containsKey("sessionId"))
+        assertTrue(!buildChooseBody("prof-1", null, null, "  ").containsKey("sessionId"))
     }
 
     // ---- unwrapFlagValue ------------------------------------------------------------------
@@ -253,11 +254,11 @@ class FlagsTest {
     }
 
     @Test
-    fun `the reporter logs the first auth failure at error naming the source, the rest at debug`() {
+    fun `the reporter logs the first auth failure at error without the token, the rest at debug`() {
         val errors = mutableListOf<String>()
         val debug = mutableListOf<String>()
         val hooked = mutableListOf<FlagError>()
-        val r = FlagErrorReporter({ "src-1" }, { errors += it }, { debug += it })
+        val r = FlagErrorReporter({ errors += it }, { debug += it })
         val hook: (FlagError) -> Unit = { hooked += it }
         r.hook = hook
         assertTrue(r.hook === hook)
@@ -267,7 +268,7 @@ class FlagsTest {
         r.report(FlagError(null, FlagErrorKind.SERVER, 500))
 
         assertEquals(1, errors.size)
-        assertTrue(errors.single(), errors.single().contains("src-1"))
+        assertTrue(errors.single(), errors.single().contains("source token was rejected"))
         assertTrue(errors.single(), errors.single().contains("401"))
         assertEquals(2, debug.size)
         assertTrue(errors.single(), errors.single().contains("for key k;"))
@@ -280,7 +281,7 @@ class FlagsTest {
     @Test
     fun `a throwing hook is logged and does not escape`() {
         val errors = mutableListOf<String>()
-        val r = FlagErrorReporter({ "s" }, { errors += it }, { })
+        val r = FlagErrorReporter({ errors += it }, { })
         r.hook = { throw IllegalStateException("boom") }
 
         r.report(FlagError("k", FlagErrorKind.NETWORK, null))
@@ -314,16 +315,6 @@ class FlagsTest {
         assertEquals(2, full.rule)
         assertEquals("b", full.variant)
         assertTrue(full.toString().contains("errorCode=TYPE_MISMATCH, variationId=9"))
-    }
-
-    // ---- exposure (INT-7456, CONTRACT-R2 §S4) -----------------------------------------------
-
-    @Test
-    fun `a recording read leaves the exposure field out, an evaluate-only read sends false`() {
-        val body = mapOf<String, Any?>("device" to "mobile")
-        assertEquals(body, withExposure(body, recordExposure = true))
-        assertFalse(withExposure(body, recordExposure = true).containsKey("exposure"))
-        assertEquals(mapOf("device" to "mobile", "exposure" to false), withExposure(body, recordExposure = false))
     }
 
     // ---- isValidFlagKey (INT-7455) ---------------------------------------------------------

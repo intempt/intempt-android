@@ -13,6 +13,8 @@
  */
 package com.intempt.core.queue;
 
+import java.util.Collections;
+import java.util.Map;
 import javax.net.ssl.SSLSocketFactory;
 
 /**
@@ -80,6 +82,7 @@ public class QueueConfig {
      */
     private volatile int mFlushIntervalOverride;
     private final SSLSocketFactory mSslSocketFactory;
+    private volatile Map<String, String> mExtraHeaders = Collections.emptyMap();
 
     public QueueConfig(String eventsEndpoint) {
         this(eventsEndpoint, null, null, false);
@@ -248,6 +251,15 @@ public class QueueConfig {
     /** Null means "no proxy interception". Null-checked by HttpService. */
     public ProxyServerInteractor getProxyServerInteractor() {
         return null;
+    }
+
+    /** Sent on every delivery POST besides Authorization, e.g. the app-identity header of a source token. */
+    public void setExtraHeaders(Map<String, String> headers) {
+        mExtraHeaders = headers == null ? Collections.<String, String>emptyMap() : headers;
+    }
+
+    /* package */ Map<String, String> getExtraHeaders() {
+        return mExtraHeaders;
     }
 
     /** Wired from ConfigManagerService.isLoggingEnabled. */

@@ -8,6 +8,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 5 * * 1'
 
 # Prod ingestion credentials and e2e fixtures, from repository secrets. The build reads these
 # exact names (see sample/build.gradle.kts and app/build.gradle.kts), falling back to
@@ -22,10 +25,7 @@ env:
   # requests/30s. Absent (e.g. on a fork without repo secrets), the scan still runs -- just
   # slower -- rather than failing; see the dependencyCheck block in app/build.gradle.kts.
   INTEMPT_NVD_API_KEY: ${{ secrets.INTEMPT_NVD_API_KEY }}
-  INTEMPT_API_KEY: ${{ secrets.INTEMPT_API_KEY }}
-  INTEMPT_ORGANIZATION_ID: ${{ secrets.INTEMPT_ORGANIZATION_ID }}
-  INTEMPT_PROJECT_ID: ${{ secrets.INTEMPT_PROJECT_ID }}
-  INTEMPT_SOURCE_ID: ${{ secrets.INTEMPT_SOURCE_ID }}
+  INTEMPT_SOURCE_TOKEN: ${{ secrets.INTEMPT_SOURCE_TOKEN }}
   INTEMPT_E2E_USER_ID: ${{ secrets.INTEMPT_E2E_USER_ID }}
   INTEMPT_E2E_PRODUCT_ID: ${{ secrets.INTEMPT_E2E_PRODUCT_ID }}
   INTEMPT_E2E_FEED_ID: ${{ secrets.INTEMPT_E2E_FEED_ID }}
@@ -673,6 +673,7 @@ jobs:
   # rest of the suite races live delivery again. Non-gating by CLAUDE.md §14.
   prod-e2e-on-device:
     name: Prod delivery on device (non-gating)
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: intempt-android-github-runner
     continue-on-error: true
     steps:

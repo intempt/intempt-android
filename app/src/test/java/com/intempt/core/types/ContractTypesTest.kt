@@ -99,8 +99,7 @@ class ContractTypesTest {
     fun `every error case carries a distinct, non-empty message`() {
         val errors =
             listOf(
-                IntemptError.MalformedApiKey(31),
-                IntemptError.MissingConfiguration("apiKey"),
+                IntemptError.MissingConfiguration("sourceToken"),
                 IntemptError.InvalidPropertyValue("score"),
                 IntemptError.MissingIdentity("userId"),
                 IntemptError.EncodingFailed("cycle"),
@@ -120,7 +119,6 @@ class ContractTypesTest {
     /** The detail each case exists to carry actually reaches the message. */
     @Test
     fun `each case reports its own detail`() {
-        assertTrue(IntemptError.MalformedApiKey(31).message.contains("31"))
         assertTrue(IntemptError.MissingConfiguration("sourceId").message.contains("sourceId"))
         assertTrue(IntemptError.InvalidPropertyValue("score").message.contains("score"))
         assertTrue(IntemptError.MissingIdentity("userId").message.contains("userId"))

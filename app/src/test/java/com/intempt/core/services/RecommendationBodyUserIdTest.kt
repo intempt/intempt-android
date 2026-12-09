@@ -10,6 +10,7 @@ import com.intempt.core.queue.DeliveryMessages
 import com.intempt.core.services.eventPool.EventPoolManagerService
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
@@ -38,7 +39,6 @@ class RecommendationBodyUserIdTest {
 
     init {
         `when`(storage.getProfileId()).thenReturn("prof-9")
-        `when`(config.sourceId).thenReturn("src-9")
     }
 
     @Test
@@ -47,7 +47,7 @@ class RecommendationBodyUserIdTest {
 
         assertEquals("u1", body["id"])
         assertEquals("user", body["type"])
-        assertEquals("src-9", body["sourceId"])
+        assertFalse("the gateway supplies the source", body.containsKey("sourceId"))
         assertEquals(3, body["limit"])
     }
 

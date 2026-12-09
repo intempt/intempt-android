@@ -73,7 +73,6 @@ class EventPoolManagerServiceConsentAuditTest {
                 pageId = "p1",
                 profileId = "profile-1",
                 action = action,
-                sourceId = "src-1",
                 validUntil = System.currentTimeMillis() + 1000,
             )
         return IntemptEvent(name = "consent", type = "consent", payload = arrayOf(consent))

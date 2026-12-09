@@ -22,11 +22,11 @@ import com.intempt.core.types.FlagError
 import com.intempt.core.types.FlagMap
 import com.intempt.core.types.FlagReason
 import com.intempt.core.types.InstanceId
-import com.intempt.core.types.IntemptCredentials
 import com.intempt.core.types.IntemptError
 import com.intempt.core.types.IntemptRuntimeOptions
 import com.intempt.core.types.IntemptValue
 import com.intempt.core.types.Product
+import com.intempt.core.types.isShortSourceToken
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.ConcurrentHashMap
@@ -75,7 +75,8 @@ object Intempt {
     // ---------------------------------------------------------------------- initialization
 
     /**
-     * Starts the `"default"` instance, reading credentials from `assets/intempt-config.json`.
+     * Starts the `"default"` instance, reading the short source token from `auth.INTEMPT_SOURCE_TOKEN`
+     * in `assets/intempt-config.json`.
      *
      * @return true when the SDK is running.
      */
@@ -83,29 +84,26 @@ object Intempt {
     fun initialize(context: Context): Boolean = start(context, null, InstanceId.DEFAULT) != null
 
     /**
-     * Starts the `"default"` instance with credentials supplied at runtime.
+     * Starts the `"default"` instance from the short source [token] (24 lowercase base32
+     * characters). Requests carry `Authorization: Source <token>` and the app's package name as
+     * `X-Intempt-App-Id`. An API key, a dotted token or any other value is refused.
      *
-     * The asset file remains supported and is still the documented path for a plain Android app,
-     * but it must not be the only way in: a React Native or Flutter bridge receives credentials
-     * from JavaScript and cannot ship native asset files on its users' behalf, and a white-label
-     * app resolves a different project per tenant. [credentials] wins per field when supplied; the
-     * file is the fallback.
-     *
-     * @return true when the SDK is running. False, never an exception, on bad credentials — read
-     *   [IntemptCredentials.problems] first if you want to know what is wrong before calling.
+     * @return true when the SDK is running; false, never an exception, on a token that is not a
+     *   short source token.
      */
     @JvmStatic
     fun initialize(
         context: Context,
-        credentials: IntemptCredentials?,
-    ): Boolean = start(context, credentials, InstanceId.DEFAULT) != null
+        token: String,
+    ): Boolean = start(context, token, InstanceId.DEFAULT) != null
 
     /**
-     * Starts a **named** instance and returns it, or null on failure.
+     * Starts a **named** instance and returns it, or null on failure. A null [token] reads the
+     * short source token from `assets/intempt-config.json`.
      *
-     * Instances are isolated on disk as well as in memory — separate `SharedPreferences`, event
-     * queue and consent audit log — so a second instance cannot inherit the first's `profileId`
-     * or send its events under the wrong credentials.
+     * Instances are isolated on disk as well as in memory: separate `SharedPreferences`, event
+     * queue and consent audit log, so a second instance cannot inherit the first's `profileId`
+     * or send its events under the wrong source.
      *
      * Calling this twice with the same [instanceName] returns the existing instance rather than
      * building a second graph over the same storage.
@@ -113,30 +111,25 @@ object Intempt {
     @JvmStatic
     fun initialize(
         context: Context,
-        credentials: IntemptCredentials?,
+        token: String?,
         instanceName: String,
-    ): IntemptInstance? = start(context, credentials, instanceName, null)
+    ): IntemptInstance? = start(context, token, instanceName, null)
 
     /**
      * Starts a **named** instance with options supplied at runtime, or null on failure.
      *
-     * [options] overrides `assets/intempt-config.json` **per field**, exactly as [credentials]
-     * does: a field set here wins, a field left null falls through to the asset file and then to
-     * the default. An app that sets one option keeps every other value from its asset file.
-     *
-     * The asset file remains the documented setup for a plain Android app. This overload exists
-     * for callers that have no asset file to edit — React Native, Flutter and any other bridge,
-     * where the host app configures the SDK in JavaScript and cannot reach the native bundle's
-     * assets. Before it, such a bridge could accept an option and silently drop it, which is worse
-     * than not offering it.
+     * [options] overrides `assets/intempt-config.json` **per field**: a field set here wins, a
+     * field left null falls through to the asset file and then to the default. This overload
+     * exists for callers that have no asset file to edit, such as React Native and Flutter
+     * bridges.
      */
     @JvmStatic
     fun initialize(
         context: Context,
-        credentials: IntemptCredentials?,
+        token: String?,
         instanceName: String,
         options: IntemptRuntimeOptions?,
-    ): IntemptInstance? = start(context, credentials, instanceName, options)
+    ): IntemptInstance? = start(context, token, instanceName, options)
 
     /** The `"default"` instance, or null when it is not running. */
     @JvmStatic
@@ -147,12 +140,12 @@ object Intempt {
     fun instance(name: String): IntemptInstance? = instances[name]
 
     // Seven exits, each a distinct refusal a caller can act on: already running, blank name,
-    // bad credentials, unconfigured, construction failed, lost the race, success. Collapsing
+    // bad token, unconfigured, construction failed, lost the race, success. Collapsing
     // them into one would mean tracking which of the seven happened in a variable.
     @Suppress("ReturnCount")
     private fun start(
         context: Context,
-        credentials: IntemptCredentials?,
+        token: String?,
         instanceName: String,
         options: IntemptRuntimeOptions? = null,
     ): IntemptInstance? {
@@ -191,12 +184,13 @@ object Intempt {
             return null
         }
 
-        if (credentials != null) {
-            val problems = credentials.problems()
-            if (problems.isNotEmpty()) {
-                Log.e(TAG, "Initialization failed: ${problems.joinToString("; ")}. The SDK is disabled.")
-                return null
-            }
+        if (token != null && !isShortSourceToken(token)) {
+            Log.e(
+                TAG,
+                "Initialization failed: the token is not a short source token (24 lowercase base32 " +
+                    "characters). API keys and long tokens are no longer accepted. The SDK is disabled.",
+            )
+            return null
         }
 
         // The whole construction happens under the lock, not just the map write.
@@ -216,7 +210,7 @@ object Intempt {
                 Log.i(TAG, "Instance \"$instanceName\" was initialized concurrently; using the first")
                 return it
             }
-            return build(context, credentials, instanceName, options)
+            return build(context, token, instanceName, options)
         }
     }
 
@@ -227,7 +221,7 @@ object Intempt {
      */
     private fun build(
         context: Context,
-        credentials: IntemptCredentials?,
+        token: String?,
         instanceName: String,
         options: IntemptRuntimeOptions?,
     ): IntemptInstance? =
@@ -239,7 +233,7 @@ object Intempt {
         // android.os.Trace directly (API 18+, minSdk 23) rather than androidx.tracing: a new
         // dependency would spend the method-count headroom this instrumentation exists to protect.
         traced("Intempt.initialize") {
-            buildTraced(context, credentials, instanceName, options)
+            buildTraced(context, token, instanceName, options)
         }
 
     /**
@@ -251,7 +245,7 @@ object Intempt {
     @Suppress("ReturnCount")
     private fun buildTraced(
         context: Context,
-        credentials: IntemptCredentials?,
+        token: String?,
         instanceName: String,
         options: IntemptRuntimeOptions?,
     ): IntemptInstance? {
@@ -263,28 +257,24 @@ object Intempt {
                         .create(
                             IntemptCoreModule(
                                 context,
-                                credentials,
+                                token,
                                 options,
                                 InstanceId(instanceName),
                             ),
                         )
                 }
 
-            // Credentials are read lazily, so Dagger wires up perfectly against a config asset that
-            // does not exist. Before this check, initialize() returned true for an app with no
-            // intempt-config.json at all: the SDK reported itself healthy, queued events, and
-            // posted them with no Authorization header, so every batch 401'd and was dropped.
-            //
-            // The whole reason this returns a Boolean is that it used to return Unit and a host app
-            // had no way to tell a working SDK from a dead one. Returning true here made that
-            // signal a lie.
+            // The token is read lazily, so Dagger wires up perfectly against a config asset that
+            // does not exist. Without this check initialize() returned true for an app with no
+            // intempt-config.json: the SDK reported itself healthy, queued events, and every batch
+            // 401'd and was dropped.
             val config = traced("Intempt.config") { component.config() }
             if (!config.isConfigured) {
                 Log.e(
                     TAG,
-                    "Initialization failed: no ${config.missingCredentials().joinToString(", ")}. " +
-                        "Pass IntemptCredentials to initialize(), or add intempt-config.json to " +
-                        "src/main/assets. The SDK is disabled and all calls are no-ops.",
+                    "Initialization failed: no short source token. Pass it to initialize(), or set " +
+                        "auth.INTEMPT_SOURCE_TOKEN in intempt-config.json under src/main/assets. " +
+                        "The SDK is disabled and all calls are no-ops.",
                 )
                 return null
             }

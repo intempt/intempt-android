@@ -41,7 +41,7 @@ import org.robolectric.annotation.Config
  * INT-5964, the privacy half: logOut()/reset() must take the device token off the profile they
  * leave behind.
  *
- * The token is a profile attribute (`fcm_token_<sourceId>`), and the rotation only changes which
+ * The token is a profile attribute (`fcm_token`), and the rotation only changes which
  * profile the *next* events belong to. Without an explicit clear the previous profile keeps the
  * token, so on a shared device every push addressed to the user who logged out still lands on the
  * phone of whoever uses it next. The backend clears an extracted attribute on an explicit `""`
@@ -123,7 +123,7 @@ class PushTokenReleaseOnLogoutTest {
         val formatted = event.toFormated()
         assertEquals("stamped with the profile that is logging out", profileId, formatted["profileId"])
         val attributes = formatted["userAttributes"] as Map<String, Any?>
-        assertEquals("\"\" is what the backend stores as a clear", "", attributes["fcm_token_" + config.sourceId])
+        assertEquals("\"\" is what the backend stores as a clear", "", attributes["fcm_token"])
     }
 
     @Test
@@ -199,7 +199,7 @@ class PushTokenReleaseOnLogoutTest {
             data.keys,
         )
         val attributes = formatted["userAttributes"] as Map<String, Any?>
-        assertEquals(TOKEN, attributes["fcm_token_" + config.sourceId])
+        assertEquals(TOKEN, attributes["fcm_token"])
     }
 
     /** No token was ever announced for this profile, so there is nothing to take back. */

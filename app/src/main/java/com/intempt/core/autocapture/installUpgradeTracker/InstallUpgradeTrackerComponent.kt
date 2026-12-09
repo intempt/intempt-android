@@ -50,7 +50,7 @@ internal class InstallUpgradeTrackerComponent
          * Called by `:push` through `Intempt.registerPushToken()`. The previous rotation handler
          * emitted `track("App install/upgrade", {deviceToken})`, which is not a shape the platform
          * reads: a push destination resolves its token from the profile attribute
-         * `fcm_token_<sourceId>`, and only the install/upgrade event writes that attribute.
+         * `fcm_token`, and only the install/upgrade event writes that attribute.
          */
         suspend fun registerPushToken() = announcePushToken(installReason = null)
 
@@ -58,7 +58,7 @@ internal class InstallUpgradeTrackerComponent
          * Announces the FCM token again after logOut()/reset() rotated the profile, or after
          * optIn(), with `data.reason` = `"token"` (INT-5964).
          *
-         * It is the "App install/upgrade" event, the only one that writes `fcm_token_<sourceId>`,
+         * It is the "App install/upgrade" event, the only one that writes `fcm_token`,
          * but no install or upgrade happened. Without a reason it was indistinguishable from one,
          * so a journey that followed the documented filter (exclude events where `reason` is set)
          * still fired on every logout, for the new anonymous profile.
@@ -100,7 +100,7 @@ internal class InstallUpgradeTrackerComponent
                 val invalidCode = -1L
 
                 // Read before the version branch, and never gated: this event is the only thing
-                // that puts `fcm_token_<sourceId>` on the wire.
+                // that puts `fcm_token` on the wire.
                 val newToken = newPushToken()
 
                 val versionReason =

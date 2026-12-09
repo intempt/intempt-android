@@ -128,10 +128,7 @@ class ChangeTrackerUnitTest {
         """
         {
             "auth": {
-                "INTEMPT_API_KEY": "$FAKE_API_KEY",
-                "INTEMPT_SOURCE_ID": "687499928542224384",
-                "INTEMPT_ORGANIZATION_ID": "intempt2",
-                "INTEMPT_PROJECT_ID": "intempt2_project"
+                "INTEMPT_SOURCE_TOKEN": "$FAKE_SOURCE_TOKEN"
             },
             "options": {
                 "isLoggingEnabled": true,

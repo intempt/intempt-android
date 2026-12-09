@@ -43,7 +43,6 @@ class ConsentUserIdTest {
             pageId = "p1",
             profileId = "prof-1",
             action = "accept",
-            sourceId = "src-1",
             validUntil = 9L,
             userId = userId,
         ).toFormated()
@@ -54,7 +53,7 @@ class ConsentUserIdTest {
 
         assertEquals("u1", body["userId"])
         assertEquals("prof-1", body["profileId"])
-        assertEquals("src-1", body["sourceId"])
+        assertFalse("the gateway supplies the source", body.containsKey("sourceId"))
     }
 
     @Test
@@ -80,7 +79,7 @@ class ConsentUserIdTest {
 
         val body =
             service
-                .generateConsentEventPayload("accept", validUntil = 9L, sourceId = "src-9", userId = "u1")
+                .generateConsentEventPayload("accept", validUntil = 9L, userId = "u1")
                 .single()
                 .toFormated()
 
@@ -90,7 +89,6 @@ class ConsentUserIdTest {
     @Test
     fun `the capture component hands the caller's userId to the payload builder`() {
         val config = mock(ConfigManagerService::class.java)
-        `when`(config.sourceId).thenReturn("src-1")
         val events = mock(IntemptEventManagerService::class.java)
         val srv = mock(CustomCaptureService::class.java)
         `when`(srv.logger).thenReturn(mock(LoggerManagerService::class.java))
@@ -113,7 +111,6 @@ class ConsentUserIdTest {
             anyOrNull(),
             eq("marketing"),
             eq(9L),
-            eq("src-1"),
             eq("u1"),
         )
     }
