@@ -271,7 +271,6 @@ internal open class IntemptEventManagerService
                     appVisibilityState = appVisibilityState,
                     isUpgrade = isUpgrade,
                     token = token,
-                    config = config,
                     reason = reason,
                 ),
             )
@@ -337,7 +336,6 @@ internal open class IntemptEventManagerService
         ): Map<String, Any?> =
             withGroups(
                 buildChooseBody(
-                    sourceId = config.sourceId,
                     profileId = context.profileId ?: storage.getProfileId(),
                     userId = context.userId,
                     names = names,
@@ -361,7 +359,6 @@ internal open class IntemptEventManagerService
                 map["id"] = userId
                 map["type"] = "user"
             }
-            map["sourceId"] = config.sourceId
             map["limit"] = quantity
             map["fields"] = fields
             productId?.let {
@@ -415,7 +412,6 @@ internal open class IntemptEventManagerService
             message: String? = null,
             category: String? = null,
             validUntil: Long,
-            sourceId: String,
             userId: String? = null,
         ): Array<IntemptEventProvider> {
             val eventProps = getBaseEventProps()
@@ -429,7 +425,6 @@ internal open class IntemptEventManagerService
                     email = email,
                     message = message,
                     category = category,
-                    sourceId = sourceId,
                     validUntil = validUntil,
                     userId = userId,
                 ),

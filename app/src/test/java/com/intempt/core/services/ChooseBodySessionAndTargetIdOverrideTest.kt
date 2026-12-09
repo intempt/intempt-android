@@ -38,7 +38,6 @@ class ChooseBodySessionAndTargetIdOverrideTest {
         `when`(storage.getSessionId()).thenReturn("sess-9")
         `when`(storage.getProfileId()).thenReturn("prof-9")
         `when`(storage.getPageId()).thenReturn("page-9")
-        `when`(config.sourceId).thenReturn("src-9")
     }
 
     @Test

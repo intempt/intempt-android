@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class FlagKeyValidationTest {
-    private val server = StubChooseServer(200 to """{"key":"a_b-1","value":"v","variationId":1}""")
+    private val server = StubChooseServer(200 to """{"flags":{"a_b-1":{"value":"v","variationId":1}}}""")
 
     @After
     fun tearDown() = server.close()

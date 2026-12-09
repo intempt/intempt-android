@@ -6,9 +6,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 /**
- * One served experience or personalization from `choose()`. Production choose-api sends only
- * [name], [group] and [body]; [experienceId], [variantId] and [reason] are present only on
- * audience-service builds that send them. Plain class, not `data`: the CI method-count gate.
+ * One served experience or personalization from `choose()`. [experienceId], [variantId],
+ * [selectorName] and [reason] are present only when the service sends them. Plain class, not
+ * `data`: the CI method-count gate.
  */
 class Choice internal constructor(
     val name: String,
@@ -17,9 +17,11 @@ class Choice internal constructor(
     val experienceId: Long?,
     val variantId: Long?,
     val reason: String?,
+    val selectorName: String? = null,
 ) {
     override fun toString(): String =
-        "Choice(name=$name, group=$group, body=$body, experienceId=$experienceId, variantId=$variantId, reason=$reason)"
+        "Choice(name=$name, group=$group, body=$body, experienceId=$experienceId, variantId=$variantId, " +
+            "selectorName=$selectorName, reason=$reason)"
 }
 
 private fun JsonObject.string(field: String): String? = (this[field] as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -36,6 +38,7 @@ internal fun choiceOf(row: JsonObject): Choice? {
         experienceId = row.long("experienceId"),
         variantId = row.long("variantId"),
         reason = row.string("reason"),
+        selectorName = row.string("selectorName"),
     )
 }
 

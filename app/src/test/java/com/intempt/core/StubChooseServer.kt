@@ -33,7 +33,7 @@ internal class StubChooseServer(private vararg val answers: Pair<Int, String>) :
                 conn.use { c ->
                     val input = c.getInputStream()
                     val requestHead = readHead(input)
-                    paths += requestHead.lineSequence().first().split(' ').getOrElse(1) { "" }
+                    val path = requestHead.lineSequence().first().split(' ').getOrElse(1) { "" }
                     val length =
                         requestHead.lines()
                             .firstOrNull { it.startsWith("content-length:", ignoreCase = true) }
@@ -42,12 +42,14 @@ internal class StubChooseServer(private vararg val answers: Pair<Int, String>) :
                     // The flag stream opens on the first read; it must not take a canned answer
                     // meant for the read itself, so it is refused and retries on its own backoff.
                     val (status, text) =
-                        if (paths.last().endsWith("/stream")) {
+                        if (path.endsWith("/stream")) {
                             404 to "{}"
                         } else {
                             bodies += body
                             answers[minOf(served++, answers.lastIndex)]
                         }
+                    // After the body: a test polling `paths` must find the matching `bodies` entry.
+                    paths += path
                     val bytes = text.toByteArray()
                     val head =
                         "HTTP/1.1 $status S\r\nContent-Type: application/json\r\n" +

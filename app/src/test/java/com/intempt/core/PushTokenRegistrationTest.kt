@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
  * The FCM device token must reach the platform without depending on an event-volume switch.
  *
  * The token is carried by exactly one thing — the install/upgrade event's
- * `userAttributes.fcm_token_<sourceId>` — and that event used to be gated on
+ * `userAttributes.fcm_token` — and that event used to be gated on
  * `AutomaticEventsOptions.versionChanges`, which defaults to **false**. A host app that followed
  * the README obtained a real token from Firebase and never registered it: no error, no warning, no
  * log, and every push silently went nowhere. The failure surfaced much later and in a different
@@ -143,7 +143,7 @@ class PushTokenRegistrationTest {
     /**
      * FCM rotates tokens of its own accord. Before this, a rotation emitted a `track` event
      * carrying `data.deviceToken` — events route by type, not name, so that never became the
-     * `fcm_token_<sourceId>` profile attribute a push destination resolves, and the device stayed
+     * `fcm_token` profile attribute a push destination resolves, and the device stayed
      * unreachable until the app's version changed.
      */
     @Test
