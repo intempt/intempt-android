@@ -9,6 +9,10 @@ Only `v2.0.1` is tagged in this repository's history, so entries below it do not
 invent them, the `2.0.1` section records what the tag contains and nothing more. Everything since is
 under Unreleased.
 
+## [9.0.1] - 2026-12-13
+
+No functional change since 9.0.0, which was never published; 9.0.1 is the first published version of the 9.x line and contains everything listed under 9.0.0.
+
 ## [9.0.0] - unreleased
 
 ### Changed — BREAKING (semver-major)
