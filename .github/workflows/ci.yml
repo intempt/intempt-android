@@ -51,7 +51,7 @@ jobs:
   # zero occurrences of it in this area, and the only R36 anywhere in brain is the i18n plan's,
   # about locale formatting. The rule was always right; the citation was invented.
   bucketing:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     name: Server-only bucketing
     runs-on: intempt-ubuntu-github-runner
     steps:
@@ -76,7 +76,7 @@ jobs:
   # in the diff or the tree at scan time; GitHub's would scan history, validate whether a found
   # key is live, and block the push before it ever lands.
   secret-scan:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     name: Secret scan
     runs-on: intempt-ubuntu-github-runner
     steps:
@@ -131,7 +131,7 @@ jobs:
           echo "No Intempt-shaped credentials found."
 
   compile:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     name: Compile
     runs-on: intempt-android-github-runner
     steps:
@@ -187,7 +187,7 @@ jobs:
         run: ./gradlew :push:verifyNoReifiedJacksonInReleaseAar --stacktrace
 
   unit-tests:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     name: Unit tests
     runs-on: intempt-ubuntu-github-runner
     steps:
@@ -261,7 +261,7 @@ jobs:
           path: app/build/reports/tests/
 
   method-count:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     name: SDK method count regression
     runs-on: intempt-ubuntu-github-runner
     steps:
@@ -365,7 +365,7 @@ jobs:
           fi
 
   lint:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     name: Android lint
     runs-on: intempt-android-github-runner
     steps:
@@ -501,7 +501,7 @@ jobs:
           path: app/build/reports/lint-results-*.html
 
   instrumented-tests:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     name: Instrumented tests (API ${{ matrix.api-level }})
     runs-on: intempt-android-github-runner
     strategy:
@@ -578,7 +578,7 @@ jobs:
   # establishes real variance data across CI runs before it could ever become a hard gate. See
   # baselineprofile/cold-start-baseline.json for the first recorded number.
   macrobenchmark-startup:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     name: Cold-start macrobenchmark (non-gating)
     runs-on: intempt-android-github-runner
     continue-on-error: true
@@ -647,7 +647,7 @@ jobs:
   #   SocketException: Unexpected end of file from server
   # The result is still reported; it just does not block a merge.
   prod-e2e:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     name: Prod delivery (non-gating)
     runs-on: intempt-ubuntu-github-runner
     continue-on-error: true
@@ -682,7 +682,7 @@ jobs:
   # rest of the suite races live delivery again. Non-gating by CLAUDE.md §14.
   prod-e2e-on-device:
     name: Prod delivery on device (non-gating)
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
     runs-on: intempt-android-github-runner
     continue-on-error: true
     steps:
