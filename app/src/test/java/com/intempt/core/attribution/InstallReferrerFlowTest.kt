@@ -69,7 +69,7 @@ class InstallReferrerFlowTest {
 
     @Before
     fun setUp() {
-        PushModuleEntryPoint.token = null
+        PushModuleEntryPoint.token = ""
         installedAt(first = 1_000L, updated = 1_000L)
         config = ConfigManagerService(context)
         val logger = LoggerManagerService(config)
@@ -102,12 +102,13 @@ class InstallReferrerFlowTest {
     private fun component() =
         InstallUpgradeTrackerComponent(srv = srv, dispatcher = UnconfinedTestDispatcher(), reader = reader)
 
-    private suspend fun launchApp(attribution: Boolean = true) =
+    private suspend fun launchApp(attribution: Boolean = true) {
         component().start(
             versionChanges = false,
             appStateChanges = false,
             installAttribution = attribution,
         )
+    }
 
     private fun sent(count: Int): List<JSONObject> {
         val captor = argumentCaptor<JSONObject>()
