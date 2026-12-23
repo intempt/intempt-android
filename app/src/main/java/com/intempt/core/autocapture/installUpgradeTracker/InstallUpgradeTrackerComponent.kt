@@ -175,13 +175,19 @@ internal class InstallUpgradeTrackerComponent
                 else -> null
             }
 
-        /** Closes the pending state once Play has answered and any referrer was accepted. */
+        /**
+         * Closes the pending state once Play has answered and any referrer was accepted. While Play
+         * has not, an accepted Meta referrer is noted so that only Play is asked again.
+         */
         private fun settleReferrer(
             read: InstallReferrerResult?,
             accepted: Boolean,
         ) {
-            if (read?.complete == true && (read.referrer.isEmpty || accepted)) {
+            if (read == null) return
+            if (read.complete && (read.referrer.isEmpty || accepted)) {
                 srv.storeReferrerState(REFERRER_DONE)
+            } else if (accepted && read.referrer.hasMeta) {
+                srv.storeReferrerState(REFERRER_META_SENT)
             }
         }
 
@@ -197,12 +203,12 @@ internal class InstallUpgradeTrackerComponent
         }
 
         /** Null when nothing is pending or the user is opted out. */
-        private suspend fun readReferrer(facebookAppId: String?): InstallReferrerResult? =
-            if (srv.getReferrerState() == REFERRER_PENDING && srv.isOptedIn()) {
-                reader?.read(facebookAppId)
-            } else {
-                null
-            }
+        private suspend fun readReferrer(facebookAppId: String?): InstallReferrerResult? {
+            val state = srv.getReferrerState()
+            val pending = state == REFERRER_PENDING || state == REFERRER_META_SENT
+            if (!pending || !srv.isOptedIn()) return null
+            return reader?.read(facebookAppId.takeIf { state == REFERRER_PENDING })
+        }
 
         /**
          * The current FCM token when it has not been announced yet; null when `:push` is absent,
@@ -251,3 +257,4 @@ private const val REASON_REFERRER = "referrer"
 
 private const val REFERRER_PENDING = "pending"
 private const val REFERRER_DONE = "done"
+private const val REFERRER_META_SENT = "meta-sent"

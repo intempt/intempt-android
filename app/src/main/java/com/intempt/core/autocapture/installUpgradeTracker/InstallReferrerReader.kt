@@ -26,6 +26,8 @@ internal class InstallReferrer(
 ) {
     val isEmpty: Boolean get() = playReferrer.isNullOrEmpty() && metaReferrer.isNullOrEmpty()
 
+    val hasMeta: Boolean get() = !metaReferrer.isNullOrEmpty()
+
     /** The `data` fields of the install event; only what is known. */
     fun toData(): Map<String, Any> {
         val data = mutableMapOf<String, Any>()

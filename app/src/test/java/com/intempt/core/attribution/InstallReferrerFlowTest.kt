@@ -55,7 +55,10 @@ class InstallReferrerFlowTest {
         var reads = 0
         var result = InstallReferrerResult(InstallReferrer(playReferrer = REFERRER, clickSeconds = 10L), true)
 
+        var appId: String? = null
+
         override suspend fun read(facebookAppId: String?): InstallReferrerResult {
+            appId = facebookAppId
             reads++
             return result
         }
@@ -190,6 +193,24 @@ class InstallReferrerFlowTest {
             assertEquals(2, reader.reads)
             assertFalse("no token must not clear a stored one", late.payload().has("userAttributes"))
         }
+
+    @Test
+    fun `a Meta referrer already sent is not read again while Play is unavailable`() =
+        runTest {
+            reader.result = InstallReferrerResult(InstallReferrer(metaReferrer = "meta"), false)
+            component().readAtLaunch()
+            assertEquals("123", reader.appId)
+            sent(1)
+
+            component().readAtLaunch()
+
+            assertEquals(2, reader.reads)
+            assertEquals(null, reader.appId)
+        }
+
+    private suspend fun InstallUpgradeTrackerComponent.readAtLaunch() {
+        start(versionChanges = false, appStateChanges = false, installAttribution = true, facebookAppId = "123")
+    }
 
     @Test
     fun `token and referrer give one event`() =
