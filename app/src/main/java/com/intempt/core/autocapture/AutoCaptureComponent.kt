@@ -43,6 +43,8 @@ import javax.inject.Singleton
  * profile id is needed by every event the SDK sends, so gating it behind UI instrumentation would
  * mean an app that only calls `track()` never mints one.
  */
+// Constructor injection: one parameter per collaborator.
+@Suppress("LongParameterList")
 @Singleton
 internal class AutoCaptureComponent
     @Inject

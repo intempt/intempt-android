@@ -68,7 +68,8 @@ internal class PlayMetaInstallReferrerReader(private val context: Context) : Ins
         return InstallReferrerResult(play.referrer.with(withTimeoutOrNull(TIMEOUT_MS) { meta.await() }), play.complete)
     }
 
-    @Suppress("TooGenericExceptionCaught") // Play Store variants throw what they like
+    // Play Store variants throw what they like, and every failure means "ask again later".
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private suspend fun readPlay(): InstallReferrerResult {
         var client: InstallReferrerClient? = null
         return try {

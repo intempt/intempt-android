@@ -60,13 +60,10 @@ internal class InstallUpgradeTrackerComponent
             withContext(dispatcher) {
                 referrerLock.withLock {
                     val read = readReferrer(facebookAppId)
-                    if (read != null) {
-                        val referrer = read.referrer.takeUnless { it.isEmpty }
-                        val accepted =
-                            referrer == null ||
-                                srv.logAndDispatch("Install referrer", REASON_REFERRER, referrer)
-                        if (accepted && read.complete) srv.storeReferrerState(REFERRER_DONE)
-                    }
+                    val referrer = read?.referrer?.takeUnless { it.isEmpty }
+                    val accepted =
+                        referrer != null && srv.logAndDispatch("Install referrer", REASON_REFERRER, referrer)
+                    settleReferrer(read, accepted)
                 }
             }
 
@@ -139,13 +136,7 @@ internal class InstallUpgradeTrackerComponent
                 val newToken = newPushToken()
 
                 val versionReason =
-                    when {
-                        !versionChanges -> null
-                        storedVersionCode == invalidCode -> "App Install detected"
-                        storedVersionCode < currentVersionCode ->
-                            "App Upgrade detected from version $storedVersionCode to $currentVersionCode"
-                        else -> null
-                    }
+                    if (versionChanges) versionReason(storedVersionCode, currentVersionCode) else null
 
                 // One event, not two. The install/upgrade event already carries the token and the
                 // referrer, so when several reasons hold at once a second dispatch adds nothing.
@@ -164,14 +155,33 @@ internal class InstallUpgradeTrackerComponent
                     srv.logger.log("No Install/Upgrade event. Current version: $currentVersionCode")
                 }
 
-                if (read != null && read.complete && (referrer == null || accepted)) {
-                    srv.storeReferrerState(REFERRER_DONE)
-                }
+                settleReferrer(read, accepted)
 
                 // Only when the version-change half actually ran. With [versionChanges] off the
                 // stored code stays -1, so turning the flag on later still reports the install
                 // rather than finding it silently consumed by a launch that never emitted it.
                 if (versionChanges) srv.storeVersionCode(currentVersionCode)
+            }
+        }
+
+        /** Why the version-change half sends an event, or null when the version did not change. */
+        private fun versionReason(
+            stored: Long,
+            current: Long,
+        ): String? =
+            when {
+                stored == -1L -> "App Install detected"
+                stored < current -> "App Upgrade detected from version $stored to $current"
+                else -> null
+            }
+
+        /** Closes the pending state once Play has answered and any referrer was accepted. */
+        private fun settleReferrer(
+            read: InstallReferrerResult?,
+            accepted: Boolean,
+        ) {
+            if (read?.complete == true && (read.referrer.isEmpty || accepted)) {
+                srv.storeReferrerState(REFERRER_DONE)
             }
         }
 

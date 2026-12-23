@@ -26,6 +26,7 @@ import javax.inject.Singleton
     ],
 )
 internal class AutoCaptureModule {
+    @Suppress("LongParameterList") // one parameter per collaborator
     @Provides
     @Singleton
     fun provideAutoCapture(
