@@ -89,6 +89,11 @@ class ConfigManagerService
         val useIpAddressForGeolocation: Boolean get() = _useIpAddressForGeolocation
         val isTouchEnabled: Boolean get() = autocaptureOptions.controlInteractions
 
+        /** Ad attribution, all off unless [IntemptRuntimeOptions] turns it on. */
+        val installAttribution: Boolean get() = runtimeOptions?.installAttribution ?: false
+        val facebookAppId: String? get() = runtimeOptions?.facebookAppId
+        val deepLinks: Boolean get() = runtimeOptions?.deepLinks ?: false
+
         /**
          * What the asset file asked for, read once at construction.
          *

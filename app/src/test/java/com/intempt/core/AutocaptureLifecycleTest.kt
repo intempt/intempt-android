@@ -28,6 +28,7 @@ import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.isNull
 
 /**
  * Autocapture is UI instrumentation; automatic events are lifecycle facts. They used to be one
@@ -217,7 +218,12 @@ class AutocaptureLifecycleTest {
             component.startAutomaticEvents()
             scheduler.advanceUntilIdle()
 
-            verify(installUpgrade).start(versionChanges = eq(false), appStateChanges = eq(false))
+            verify(installUpgrade).start(
+                versionChanges = eq(false),
+                appStateChanges = eq(false),
+                installAttribution = eq(false),
+                facebookAppId = isNull(),
+            )
         }
 
     @Test
@@ -240,6 +246,11 @@ class AutocaptureLifecycleTest {
             component.startAutomaticEvents()
             scheduler.advanceUntilIdle()
 
-            verify(installUpgrade).start(versionChanges = eq(true), appStateChanges = eq(false))
+            verify(installUpgrade).start(
+                versionChanges = eq(true),
+                appStateChanges = eq(false),
+                installAttribution = eq(false),
+                facebookAppId = isNull(),
+            )
         }
 }

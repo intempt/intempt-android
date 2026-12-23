@@ -10,6 +10,8 @@ import com.intempt.core.internal.PushBridge
 import com.intempt.core.types.AppVisibilityState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -20,7 +22,11 @@ internal class InstallUpgradeTrackerComponent
     constructor(
         private val srv: InstallUpgradeTrackerService,
         private val dispatcher: CoroutineDispatcher = Dispatchers.Main,
+        private val reader: InstallReferrerReader? = null,
     ) : BaseComponent(srv.logger) {
+        // Startup and optIn() can both want the pending referrer; it is sent once.
+        private val referrerLock = Mutex()
+
         /**
          * Each half behind its own switch.
          *
@@ -39,10 +45,27 @@ internal class InstallUpgradeTrackerComponent
         suspend fun start(
             versionChanges: Boolean,
             appStateChanges: Boolean,
+            installAttribution: Boolean = false,
+            facebookAppId: String? = null,
         ) {
             if (appStateChanges) registerVisibilityTracking()
-            registerInstallUpgradeTracking(versionChanges)
+            registerInstallUpgradeTracking(versionChanges, installAttribution, facebookAppId)
         }
+
+        /**
+         * Sends an install referrer that was not read at first launch (opted out then), marked
+         * `reason: "referrer"`. A no-op when nothing is pending.
+         */
+        suspend fun readPendingReferrer(facebookAppId: String?) =
+            withContext(dispatcher) {
+                referrerLock.withLock {
+                    val read = readReferrer(facebookAppId)
+                    val referrer = read?.referrer?.takeUnless { it.isEmpty }
+                    val accepted =
+                        referrer != null && srv.logAndDispatch("Install referrer", REASON_REFERRER, referrer)
+                    settleReferrer(read, accepted)
+                }
+            }
 
         /**
          * FCM rotated the device token; announce the new one without waiting for a version change.
@@ -93,40 +116,99 @@ internal class InstallUpgradeTrackerComponent
                 ProcessLifecycleOwner.get().lifecycle.addObserver(lifecycleObserver)
             }
 
-        private suspend fun registerInstallUpgradeTracking(versionChanges: Boolean) =
-            withContext(dispatcher) {
+        private suspend fun registerInstallUpgradeTracking(
+            versionChanges: Boolean,
+            installAttribution: Boolean,
+            facebookAppId: String?,
+        ) = withContext(dispatcher) {
+            referrerLock.withLock {
                 val currentVersionCode = srv.getConsumerAppVersionCode()
                 val storedVersionCode = srv.getStoredVersionCode()
                 val invalidCode = -1L
+
+                // Before the version code is stored below: it is part of the first-install test.
+                val firstLaunch = installAttribution && markInstall(storedVersionCode == invalidCode)
+                val read = if (installAttribution) readReferrer(facebookAppId) else null
+                val referrer = read?.referrer?.takeUnless { it.isEmpty }
 
                 // Read before the version branch, and never gated: this event is the only thing
                 // that puts `fcm_token` on the wire.
                 val newToken = newPushToken()
 
                 val versionReason =
-                    when {
-                        !versionChanges -> null
-                        storedVersionCode == invalidCode -> "App Install detected"
-                        storedVersionCode < currentVersionCode ->
-                            "App Upgrade detected from version $storedVersionCode to $currentVersionCode"
-                        else -> null
-                    }
+                    if (versionChanges) versionReason(storedVersionCode, currentVersionCode) else null
 
-                // One event, not two. The install/upgrade event already carries the token, so when
-                // both reasons hold at once there is nothing a second dispatch would add.
-                val reason = versionReason ?: "Push token registration".takeIf { newToken != null }
+                // One event, not two. The install/upgrade event already carries the token and the
+                // referrer, so when several reasons hold at once a second dispatch adds nothing.
+                val reason =
+                    versionReason
+                        ?: "Push token registration".takeIf { newToken != null }
+                        ?: "Install referrer".takeIf { firstLaunch || referrer != null }
 
+                var accepted = false
                 if (reason != null) {
-                    dispatchCarrying(newToken, reason)
+                    // A referrer that arrives after the first launch is not an install.
+                    val isLate = referrer != null && !firstLaunch && versionReason == null
+                    val installReason = REASON_REFERRER.takeIf { isLate }
+                    accepted = dispatchCarrying(newToken, reason, installReason, referrer)
                 } else {
                     srv.logger.log("No Install/Upgrade event. Current version: $currentVersionCode")
                 }
+
+                settleReferrer(read, accepted)
 
                 // Only when the version-change half actually ran. With [versionChanges] off the
                 // stored code stays -1, so turning the flag on later still reports the install
                 // rather than finding it silently consumed by a launch that never emitted it.
                 if (versionChanges) srv.storeVersionCode(currentVersionCode)
             }
+        }
+
+        /** Why the version-change half sends an event, or null when the version did not change. */
+        private fun versionReason(
+            stored: Long,
+            current: Long,
+        ): String? =
+            when {
+                stored == -1L -> "App Install detected"
+                stored < current -> "App Upgrade detected from version $stored to $current"
+                else -> null
+            }
+
+        /**
+         * Closes the pending state once Play has answered and any referrer was accepted. While Play
+         * has not, an accepted Meta referrer is noted so that only Play is asked again.
+         */
+        private fun settleReferrer(
+            read: InstallReferrerResult?,
+            accepted: Boolean,
+        ) {
+            if (read == null) return
+            if (read.complete && (read.referrer.isEmpty || accepted)) {
+                srv.storeReferrerState(REFERRER_DONE)
+            } else if (accepted && read.referrer.hasMeta) {
+                srv.storeReferrerState(REFERRER_META_SENT)
+            }
+        }
+
+        /**
+         * Decides once per install whether it has a referrer to read. True on the launch that
+         * found a fresh install. Local state only, so it runs while opted out too.
+         */
+        private fun markInstall(noStoredVersion: Boolean): Boolean {
+            if (srv.getReferrerState() != null) return false
+            val fresh = noStoredVersion && srv.isFreshInstall()
+            srv.storeReferrerState(if (fresh) REFERRER_PENDING else REFERRER_DONE)
+            return fresh
+        }
+
+        /** Null when nothing is pending or the user is opted out. */
+        private suspend fun readReferrer(facebookAppId: String?): InstallReferrerResult? {
+            val state = srv.getReferrerState()
+            val pending = state == REFERRER_PENDING || state == REFERRER_META_SENT
+            if (!pending || !srv.isOptedIn()) return null
+            return reader?.read(facebookAppId.takeIf { state == REFERRER_PENDING })
+        }
 
         /**
          * The current FCM token when it has not been announced yet; null when `:push` is absent,
@@ -154,11 +236,25 @@ internal class InstallUpgradeTrackerComponent
             token: String?,
             reason: String,
             installReason: String? = null,
-        ) {
-            val accepted = srv.logAndDispatch(reason, installReason)
+            referrer: InstallReferrer? = null,
+        ): Boolean {
+            val accepted =
+                if (referrer == null) {
+                    srv.logAndDispatch(reason, installReason)
+                } else {
+                    srv.logAndDispatch(reason, installReason, referrer)
+                }
             if (accepted && token != null) srv.storePushToken(token)
+            return accepted
         }
     }
 
 /** `data.reason` on a token re-registration that is not an install or upgrade. */
 private const val REASON_TOKEN = "token"
+
+/** `data.reason` on an install referrer that could not be sent at first launch. */
+private const val REASON_REFERRER = "referrer"
+
+private const val REFERRER_PENDING = "pending"
+private const val REFERRER_DONE = "done"
+private const val REFERRER_META_SENT = "meta-sent"

@@ -721,7 +721,7 @@ public class DeliveryMessages {
                                 removeMessages(FLUSH_QUEUE, token);
                             }
 
-                            logAboutMessage("Successfully posted to " + actualUrl + ": \n" + rawMessage);
+                            logAboutMessage("Successfully posted to " + actualUrl + ": \n" + LogRedaction.redact(rawMessage));
                             logAboutMessage("Response was " + parsedResponse);
                         }
                     } catch (final OutOfMemoryError e) {
@@ -831,7 +831,7 @@ public class DeliveryMessages {
             private int insertEventToDb(EventDescription eventDescription) throws JSONException {
                 final JSONObject message = eventDescription.getProperties();
                 logAboutMessage("Queuing event for sending later");
-                logAboutMessage("    " + message);
+                logAboutMessage("    " + LogRedaction.redact(message.toString()));
                 return mDbAdapter.addJSON(message, EventDbAdapter.Table.EVENTS);
             }
 

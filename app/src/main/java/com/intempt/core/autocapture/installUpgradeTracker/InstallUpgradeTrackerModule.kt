@@ -1,5 +1,6 @@
 package com.intempt.core.autocapture.installUpgradeTracker
 
+import android.content.Context
 import dagger.Module
 import dagger.Provides
 import javax.inject.Singleton
@@ -8,7 +9,10 @@ import javax.inject.Singleton
 internal class InstallUpgradeTrackerModule {
     @Provides
     @Singleton
-    fun component(service: InstallUpgradeTrackerService): InstallUpgradeTrackerComponent {
-        return InstallUpgradeTrackerComponent(service)
+    fun component(
+        service: InstallUpgradeTrackerService,
+        context: Context,
+    ): InstallUpgradeTrackerComponent {
+        return InstallUpgradeTrackerComponent(service, reader = PlayMetaInstallReferrerReader(context))
     }
 }

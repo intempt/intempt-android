@@ -3,6 +3,7 @@
 package com.intempt.core.autocapture
 
 import android.content.Context
+import com.intempt.core.autocapture.deepLink.DeepLinkTracker
 import com.intempt.core.autocapture.installUpgradeTracker.InstallUpgradeTrackerComponent
 import com.intempt.core.autocapture.installUpgradeTracker.InstallUpgradeTrackerModule
 import com.intempt.core.autocapture.lifecycleCallbacksTracker.LifecycleCallBacksComponent
@@ -25,6 +26,7 @@ import javax.inject.Singleton
     ],
 )
 internal class AutoCaptureModule {
+    @Suppress("LongParameterList") // one parameter per collaborator
     @Provides
     @Singleton
     fun provideAutoCapture(
@@ -35,6 +37,7 @@ internal class AutoCaptureModule {
         session: SessionTrackerComponent,
         installUpgrade: InstallUpgradeTrackerComponent,
         lifecycleCallBacksManager: LifecycleCallBacksComponent,
+        deepLinkTracker: DeepLinkTracker,
     ): AutoCaptureComponent {
         return AutoCaptureComponent(
             logger,
@@ -44,6 +47,7 @@ internal class AutoCaptureModule {
             session,
             installUpgrade,
             lifecycleCallBacksManager,
+            deepLinkTracker = deepLinkTracker,
         )
     }
 }

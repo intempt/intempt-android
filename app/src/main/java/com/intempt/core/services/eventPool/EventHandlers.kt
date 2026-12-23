@@ -77,6 +77,7 @@ internal class EventHandlers(
                 token = token,
                 reason = props.installReason,
                 snapshot = intemptEvent.snapshotInstallUpgradeState(),
+                referrer = props.installReferrer,
             )
 
         logger.log("EventPool | App installation/upgrade Event: $newEvent")

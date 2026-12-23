@@ -2,6 +2,7 @@
 
 package com.intempt.core.eventModels
 
+import com.intempt.core.autocapture.installUpgradeTracker.InstallReferrer
 import com.intempt.core.types.AppVisibilityState
 import com.intempt.core.types.IntemptEventProvider
 
@@ -20,13 +21,15 @@ internal class InstallOrUpgradeEvent(
     private val currentBuildType: String,
     private val appVisibilityState: AppVisibilityState,
     private val isUpgrade: Boolean,
-    private val token: String,
+    private val token: String?,
     /**
      * Why the event was sent, when it is not an install or upgrade: `"logout"` or `"reset"` on the
      * push-token release (INT-5964). Absent from `data` otherwise, so ordinary install/upgrade
      * events keep their shape and journeys triggered on this event can exclude the release.
      */
     private val reason: String? = null,
+    /** Raw install referrer fields; never part of [toString]. */
+    private val referrer: InstallReferrer? = null,
 ) : IntemptEventProvider {
     override fun getEventTime(): Long {
         return timestamp
@@ -47,12 +50,8 @@ internal class InstallOrUpgradeEvent(
                     "currentBuildType" to currentBuildType,
                     "appVisibilityState" to appVisibilityState,
                     "isUpgrade" to isUpgrade,
-                ) + reason?.let { mapOf("reason" to it) }.orEmpty(),
-            "userAttributes" to
-                mapOf(
-                    "fcm_token" to token,
-                ),
-        )
+                ) + reason?.let { mapOf("reason" to it) }.orEmpty() + referrer?.toData().orEmpty(),
+        ) + token?.let { mapOf("userAttributes" to mapOf("fcm_token" to it)) }.orEmpty()
     }
 
     override fun toString(): String {
@@ -98,7 +97,8 @@ internal class InstallOrUpgradeEvent(
             appVisibilityState == other.appVisibilityState &&
             isUpgrade == other.isUpgrade &&
             token == other.token &&
-            reason == other.reason
+            reason == other.reason &&
+            referrer == other.referrer
     }
 
     override fun hashCode(): Int {
@@ -115,6 +115,7 @@ internal class InstallOrUpgradeEvent(
         result = 31 * result + isUpgrade.hashCode()
         result = 31 * result + token.hashCode()
         result = 31 * result + reason.hashCode()
+        result = 31 * result + referrer.hashCode()
         return result
     }
 }

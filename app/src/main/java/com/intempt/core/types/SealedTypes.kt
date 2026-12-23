@@ -57,6 +57,9 @@ internal sealed class StorageKeys(val key: String) {
      * `fcm_token`, and re-sending the same value changes nothing.
      */
     data object LastRegisteredPushToken : StorageKeys("last_registered_push_token")
+
+    /** Install referrer: absent, `pending`, `meta-sent` or `done`. Belongs to the install. */
+    data object InstallReferrerState : StorageKeys("install_referrer_read")
 }
 
 internal sealed class IdTypeKeys(val key: String) {

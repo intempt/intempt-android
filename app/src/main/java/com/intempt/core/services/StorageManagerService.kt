@@ -28,7 +28,8 @@ import javax.inject.Singleton
 private val SERIAL_STORAGE_DISPATCHER = Dispatchers.IO.limitedParallelism(1)
 
 /** Keys that belong to the install, not the user, so a logout wipe keeps them. */
-private val DEVICE_STATE_KEYS = setOf(StorageKeys.PreviousVersionCode.key)
+private val DEVICE_STATE_KEYS =
+    setOf(StorageKeys.PreviousVersionCode.key, StorageKeys.InstallReferrerState.key)
 
 @Singleton
 internal class StorageManagerService

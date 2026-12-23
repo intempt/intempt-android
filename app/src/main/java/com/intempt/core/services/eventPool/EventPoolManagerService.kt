@@ -136,6 +136,8 @@ internal open class EventPoolManagerService
             drainConsentsAsync()
         }
 
+        val isOptedIn: Boolean get() = config.isUserOptIn
+
         /**
          * Returns whether the event was accepted, false when the user is opted out. A caller that
          * records the event as sent (the push-token dedupe) must not do so for a dropped one
@@ -173,6 +175,7 @@ internal open class EventPoolManagerService
                             view = view,
                             targetIdOverride = props.targetIdOverride,
                             installReason = props.installReason,
+                            installReferrer = props.installReferrer,
                         ),
                     )
                 if (payload.isNotEmpty()) {

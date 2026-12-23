@@ -357,7 +357,10 @@ jobs:
           # public flag API: /flags/evaluate, /flags/all and the /flags/stream SSE reader, the 60 s
           # flag cache, choose() and jsonVariation, all contract surface of the cross-SDK alignment
           # with intempt-node. Same rule: the CI number plus ~50.
-          CEILING=3635
+          # Raised from 3635 for ad attribution (install referrer and deep links): CI measured 3692,
+          # +57 over the old ceiling. A reader, a tracker, two small models and three runtime
+          # options. Same rule: the measured number plus ~50.
+          CEILING=3742
           echo "SDK's own method count: $METHOD_COUNT (ceiling: $CEILING, baseline: ~2,409)"
           if [ "$METHOD_COUNT" -gt "$CEILING" ]; then
             echo "::error::SDK method count $METHOD_COUNT exceeds ceiling $CEILING. If this growth is intentional, raise CEILING in .github/workflows/ci.yml with a note on why."

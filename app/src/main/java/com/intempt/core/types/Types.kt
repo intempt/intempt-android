@@ -3,6 +3,7 @@ package com.intempt.core.types
 import android.app.Activity
 import android.content.Context
 import android.view.View
+import com.intempt.core.autocapture.installUpgradeTracker.InstallReferrer
 
 internal data class DispatchEventProps(
     val eventName: String,
@@ -15,6 +16,8 @@ internal data class DispatchEventProps(
     val targetIdOverride: String? = null,
     /** `data.reason` on the install/upgrade event; null for a real install or upgrade (INT-5964). */
     val installReason: String? = null,
+    /** The raw install referrer on the install event; null otherwise. */
+    val installReferrer: InstallReferrer? = null,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -30,6 +33,7 @@ internal data class DispatchEventProps(
         if (view != other.view) return false
         if (targetIdOverride != other.targetIdOverride) return false
         if (installReason != other.installReason) return false
+        if (installReferrer != other.installReferrer) return false
 
         return true
     }
@@ -43,6 +47,7 @@ internal data class DispatchEventProps(
         result = 31 * result + (view?.hashCode() ?: 0)
         result = 31 * result + (targetIdOverride?.hashCode() ?: 0)
         result = 31 * result + (installReason?.hashCode() ?: 0)
+        result = 31 * result + (installReferrer?.hashCode() ?: 0)
         return result
     }
 }
@@ -54,6 +59,7 @@ internal data class HandleEventTypeProps(
     val view: View? = null,
     val targetIdOverride: String? = null,
     val installReason: String? = null,
+    val installReferrer: InstallReferrer? = null,
 )
 
 internal data class ScreenViewProps(val activity: Activity, val entityName: String)

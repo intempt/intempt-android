@@ -24,8 +24,10 @@ import android.widget.TimePicker
 import android.widget.ToggleButton
 import androidx.core.content.pm.PackageInfoCompat
 import com.intempt.core.R
+import com.intempt.core.autocapture.installUpgradeTracker.InstallReferrer
 import com.intempt.core.eventModels.BaseIntemptEvent
 import com.intempt.core.eventModels.ConsentEvent
+import com.intempt.core.eventModels.DeepLinkEvent
 import com.intempt.core.eventModels.FragmentTransitionEvent
 import com.intempt.core.eventModels.GroupEvent
 import com.intempt.core.eventModels.IdentifyEvent
@@ -43,6 +45,7 @@ import com.intempt.core.types.IdTypeKeys
 import com.intempt.core.types.IntemptEventProvider
 import com.intempt.core.types.IntemptValue
 import com.intempt.core.types.Product
+import com.intempt.core.types.StorageKeys
 import com.intempt.core.types.buildChooseBody
 import com.intempt.core.types.withGroups
 import java.util.Locale
@@ -248,7 +251,24 @@ internal open class IntemptEventManagerService
             token: String,
             reason: String?,
             snapshot: InstallUpgradeSnapshot,
+        ): Array<IntemptEventProvider> = generateInstallUpgradeEventPayload(token, reason, snapshot, null)
+
+        fun generateInstallUpgradeEventPayload(
+            token: String,
+            reason: String?,
+            snapshot: InstallUpgradeSnapshot,
+            referrer: InstallReferrer?,
         ): Array<IntemptEventProvider> {
+            // A late referrer event must not clear a registered token with "": send that one, or none.
+            val sentToken =
+                if (token.isEmpty() && reason == "referrer") {
+                    storage.getStorageItem(
+                        prefs = StorageKeys.AppPrefs.key,
+                        key = StorageKeys.LastRegisteredPushToken.key,
+                    ) { key, fallBack -> getString(key, fallBack) }
+                } else {
+                    token
+                }
             val eventProps = snapshot.base
 
             val currentVersionCode: Long = getCurrentVersionCode()
@@ -270,8 +290,24 @@ internal open class IntemptEventManagerService
                     currentBuildType = currentBuildType,
                     appVisibilityState = appVisibilityState,
                     isUpgrade = isUpgrade,
-                    token = token,
+                    token = sentToken,
                     reason = reason,
+                    referrer = referrer,
+                ),
+            )
+        }
+
+        /** [data] is already reduced to the allow-listed fields by the deep link tracker. */
+        fun generateDeepLinkPayload(data: Map<String, String>): Array<IntemptEventProvider> {
+            val eventProps = getBaseEventProps()
+
+            return arrayOf(
+                DeepLinkEvent(
+                    eventId = eventProps.eventId,
+                    sessionId = eventProps.sessionId,
+                    pageId = eventProps.pageId,
+                    profileId = eventProps.profileId,
+                    data = data,
                 ),
             )
         }

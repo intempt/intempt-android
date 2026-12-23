@@ -9,6 +9,26 @@ Only `v2.0.1` is tagged in this repository's history, so entries below it do not
 invent them, the `2.0.1` section records what the tag contains and nothing more. Everything since is
 under Unreleased.
 
+## [Unreleased]
+
+### Added
+
+- Install attribution, opt-in with `IntemptRuntimeOptions(installAttribution = true)`: the Google Play
+  install referrer and, with `facebookAppId`, the Meta install referrer are sent raw on
+  `App install/upgrade`, once per install. A referrer that could not be sent on the first launch
+  arrives later with `data.reason = "referrer"`.
+- `Intempt.handleDeepLink(intent)` and the opt-in `deepLinks` option send `Deep link opened` with the
+  link's scheme, host and path plus `gclid`, `gbraid`, `wbraid`, `fbclid`, `utm_source`, `utm_medium`,
+  `utm_campaign` and `utm_content`.
+
+### Notes for app owners
+
+- New dependency `com.android.installreferrer:installreferrer:2.2`.
+- Three `<queries>` entries (Facebook, Instagram, Facebook Lite) are merged into your manifest.
+- The new data may need to be declared in your Play Data safety form.
+- With `deepLinks`, initialize in `Application.onCreate` and call `handleDeepLink` from `onNewIntent`.
+- `IntemptRuntimeOptions` gained three properties, so its `copy` and `componentN` signatures changed.
+
 ## [9.0.1] - 2026-12-13
 
 No functional change since 9.0.0, which was never published; 9.0.1 is the first published version of the 9.x line and contains everything listed under 9.0.0.
