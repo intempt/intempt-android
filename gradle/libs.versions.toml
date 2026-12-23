@@ -68,6 +68,7 @@ composeCompiler = "1.5.8"
 activityCompose = "1.8.2"
 
 [libraries]
+installreferrer = { module = "com.android.installreferrer:installreferrer", version = "2.2" }
 androidx-core-test = { module = "androidx.test:core", version.ref = "core" }
 compose-ui = { group = "androidx.compose.ui", name = "ui", version.ref = "composeUi" }
 compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "composeUi" }

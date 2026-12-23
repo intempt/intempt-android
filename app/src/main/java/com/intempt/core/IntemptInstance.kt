@@ -2,6 +2,7 @@
 
 package com.intempt.core
 
+import android.content.Intent
 import android.view.View
 import com.intempt.core.intemptCore.IntemptCoreService
 import com.intempt.core.internal.InternalIntemptApi
@@ -136,6 +137,11 @@ class IntemptInstance internal constructor(
      */
     private fun reRegisterPushToken() = core.autoCapture.reRegisterPushToken()
 
+    // ------------------------------------------------------------------------ deep links
+
+    /** @see Intempt.handleDeepLink */
+    fun handleDeepLink(intent: Intent): Boolean = core.autoCapture.handleDeepLink(intent)
+
     // ----------------------------------------------------------------------- opt in / out
 
     /**
@@ -146,6 +152,7 @@ class IntemptInstance internal constructor(
     fun optIn() {
         core.capture.optIn()
         reRegisterPushToken()
+        core.autoCapture.readPendingReferrer()
     }
 
     /** Stops event capture **and discards what is already queued.** Consent records survive. */

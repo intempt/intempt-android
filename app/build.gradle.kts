@@ -346,6 +346,9 @@ dependencies {
     // pre-4.1.0 behaviour. `consumer-rules.pro` carries the matching `-dontwarn`.
     compileOnly(libs.compose.ui)
 
+    // Google Play Install Referrer, used only with IntemptRuntimeOptions(installAttribution = true).
+    implementation(libs.installreferrer)
+
     implementation(libs.dagger)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.core.ktx)

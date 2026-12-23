@@ -3,6 +3,8 @@
 package com.intempt.core.autocapture
 import android.app.Application
 import android.content.Context
+import android.content.Intent
+import com.intempt.core.autocapture.deepLink.DeepLinkTracker
 import com.intempt.core.autocapture.installUpgradeTracker.InstallUpgradeTrackerComponent
 import com.intempt.core.autocapture.lifecycleCallbacksTracker.LifecycleCallBacksComponent
 import com.intempt.core.autocapture.sessionTracker.SessionTrackerComponent
@@ -53,6 +55,7 @@ internal class AutoCaptureComponent
         private val installUpgrade: InstallUpgradeTrackerComponent,
         private val lifecycleCallBacks: LifecycleCallBacksComponent,
         private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+        private val deepLinkTracker: DeepLinkTracker? = null,
     ) : BaseComponent(logger) {
         private val coroutineScope = CoroutineScope(SupervisorJob() + dispatcher)
 
@@ -82,6 +85,14 @@ internal class AutoCaptureComponent
             }
             storage.ensureSession()
 
+            // Synchronous, so it is in place before the launch activity is created, and separate
+            // from autocapture: stopAutocapture() does not switch it off.
+            if (config.deepLinks) {
+                deepLinkTracker?.let {
+                    (context.applicationContext as Application).registerActivityLifecycleCallbacks(it)
+                }
+            }
+
             coroutineScope.launch {
                 // Unconditional. `versionChanges` still decides the version-change event inside,
                 // but the same call registers the FCM device token, and push cannot depend on an
@@ -89,9 +100,19 @@ internal class AutoCaptureComponent
                 installUpgrade.start(
                     versionChanges = options.versionChanges,
                     appStateChanges = options.appStateChanges,
+                    installAttribution = config.installAttribution,
+                    facebookAppId = config.facebookAppId,
                 )
             }
         }
+
+        /** An install referrer that waited for opt-in. */
+        fun readPendingReferrer() {
+            if (!config.installAttribution) return
+            coroutineScope.launch { installUpgrade.readPendingReferrer(config.facebookAppId) }
+        }
+
+        fun handleDeepLink(intent: Intent?): Boolean = deepLinkTracker?.handle(intent) ?: false
 
         /**
          * FCM rotated the device token; re-register it. Called by `:push` through [com.intempt.core.Intempt].

@@ -282,3 +282,25 @@ Defaults to `true`, matching Mixpanel's `UseIpAddressForGeolocation`.
 `ipapi.co` per session and put the IP plus city/region/country in the payload — outside consent
 gating, with no consumer switch and no sub-processor disclosure. That has been removed; the
 server-side half is tracked separately.
+
+## Ad attribution
+
+Off by default. Turn it on in the options passed to `initialize`; setting it later is too late for
+the first launch.
+
+```kotlin
+Intempt.initialize(
+    context,
+    token = null,
+    instanceName = "default",
+    options = IntemptRuntimeOptions(installAttribution = true, facebookAppId = "1234567890", deepLinks = true),
+)
+```
+
+| Option | Effect |
+|---|---|
+| `installAttribution` | Sends the Play install referrer once on `App install/upgrade` |
+| `facebookAppId` | Also sends the Meta install referrer (encrypted; the platform decrypts it) |
+| `deepLinks` | Sends `Deep link opened` for links that open an activity |
+
+Call `Intempt.handleDeepLink(intent)` from `onNewIntent`. Nothing is read or sent while opted out.

@@ -3,6 +3,7 @@
 package com.intempt.core.autocapture
 
 import android.content.Context
+import com.intempt.core.autocapture.deepLink.DeepLinkTracker
 import com.intempt.core.autocapture.installUpgradeTracker.InstallUpgradeTrackerComponent
 import com.intempt.core.autocapture.installUpgradeTracker.InstallUpgradeTrackerModule
 import com.intempt.core.autocapture.lifecycleCallbacksTracker.LifecycleCallBacksComponent
@@ -35,6 +36,7 @@ internal class AutoCaptureModule {
         session: SessionTrackerComponent,
         installUpgrade: InstallUpgradeTrackerComponent,
         lifecycleCallBacksManager: LifecycleCallBacksComponent,
+        deepLinkTracker: DeepLinkTracker,
     ): AutoCaptureComponent {
         return AutoCaptureComponent(
             logger,
@@ -44,6 +46,7 @@ internal class AutoCaptureModule {
             session,
             installUpgrade,
             lifecycleCallBacksManager,
+            deepLinkTracker = deepLinkTracker,
         )
     }
 }

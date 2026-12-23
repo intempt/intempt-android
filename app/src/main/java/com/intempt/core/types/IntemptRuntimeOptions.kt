@@ -41,4 +41,18 @@ data class IntemptRuntimeOptions
          * unintended host or quietly falling back to production. A trailing `/` is dropped.
          */
         val apiUrl: String? = null,
+        /**
+         * Read the Google Play install referrer once, on the first launch after install, and send it
+         * on `App install/upgrade`. Null means off. Declare it in your Play Data safety form.
+         *
+         * Set here, not after `initialize`: the first launch is handled inside `initialize`.
+         */
+        val installAttribution: Boolean? = null,
+        /** Your Facebook app id; with [installAttribution], also read the Meta install referrer. */
+        val facebookAppId: String? = null,
+        /**
+         * Send `Deep link opened` automatically for links that open an activity. Null means off.
+         * Call `initialize` in `Application.onCreate`, and `handleDeepLink` from `onNewIntent`.
+         */
+        val deepLinks: Boolean? = null,
     )

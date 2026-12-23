@@ -3,6 +3,7 @@
 package com.intempt.core
 
 import android.content.Context
+import android.content.Intent
 import android.util.Log
 import android.view.View
 import com.intempt.core.flags.emptyFlagMap
@@ -465,6 +466,17 @@ object Intempt {
     fun reset() {
         main("reset")?.reset()
     }
+
+    // ------------------------------------------------------------------------ deep links
+
+    /**
+     * Sends `Deep link opened` when [intent] is a `VIEW` of a link with an ad click id or UTM
+     * value. Call it from `onNewIntent`, and from `onCreate` unless the `deepLinks` option is on.
+     *
+     * @return true when the link queued an event; false otherwise, and always when opted out.
+     */
+    @JvmStatic
+    fun handleDeepLink(intent: Intent): Boolean = main("handleDeepLink")?.handleDeepLink(intent) ?: false
 
     // ----------------------------------------------------------------------- opt in / out
 

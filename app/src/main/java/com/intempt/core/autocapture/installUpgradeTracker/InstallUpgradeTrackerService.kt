@@ -61,6 +61,34 @@ internal class InstallUpgradeTrackerService
             }
         }
 
+        /** Null until install attribution first looked at this install. */
+        fun getReferrerState(): String? =
+            storage.getStorageItem(
+                prefs = StorageKeys.AppPrefs.key,
+                key = StorageKeys.InstallReferrerState.key,
+            ) { key, fallBack ->
+                getString(key, fallBack)
+            }
+
+        fun storeReferrerState(state: String) {
+            storage.setStorageItem(
+                prefs = StorageKeys.AppPrefs.key,
+                key = StorageKeys.InstallReferrerState.key,
+                value = state,
+            ) { key, value ->
+                putString(key, value)
+            }
+        }
+
+        /** Installed and never updated, so the SDK did not arrive in an app update. */
+        fun isFreshInstall(): Boolean =
+            runCatching {
+                val info = context.packageManager.getPackageInfo(context.packageName, 0)
+                info.firstInstallTime == info.lastUpdateTime
+            }.getOrDefault(false)
+
+        fun isOptedIn(): Boolean = eventSrv.isOptedIn
+
         /** The FCM token this install last announced, or null when it never has. */
         fun getStoredPushToken(): String? =
             storage.getStorageItem(
@@ -104,6 +132,12 @@ internal class InstallUpgradeTrackerService
         fun logAndDispatch(
             logMessage: String,
             installReason: String?,
+        ): Boolean = logAndDispatch(logMessage, installReason, null)
+
+        fun logAndDispatch(
+            logMessage: String,
+            installReason: String?,
+            referrer: InstallReferrer?,
         ): Boolean {
             val errorMessage = "AutoCapture | InstallUpgradeTracker Error handling"
             return utils.withTryCatch(errorMessage) {
@@ -115,6 +149,7 @@ internal class InstallUpgradeTrackerService
                         type = Constants.InstallUpgrade.EVENT_TYPE,
                         context = context,
                         installReason = installReason,
+                        installReferrer = referrer,
                     ),
                     "InstallUpgradeTrackerService",
                 )
