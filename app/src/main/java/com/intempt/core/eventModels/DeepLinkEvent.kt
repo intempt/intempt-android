@@ -4,12 +4,12 @@ import com.intempt.core.types.IntemptEventProvider
 
 /** `Deep link opened`. [data] holds click ids, so it is not part of [toString]. */
 internal class DeepLinkEvent(
-    private val eventId: String,
-    private val sessionId: String,
-    private val pageId: String,
-    private val profileId: String,
+    override val eventId: String,
+    override val sessionId: String,
+    override val pageId: String,
+    override val profileId: String,
     private val data: Map<String, String>,
-    private val timestamp: Long = System.currentTimeMillis(),
+    override val timestamp: Long = System.currentTimeMillis(),
 ) : IntemptEventProvider {
     override fun getEventTime(): Long = timestamp
 
