@@ -99,8 +99,9 @@ class InstallReferrerFlowTest {
     }
 
     /** A new component per call: one process launch. */
-    private fun component() =
-        InstallUpgradeTrackerComponent(srv = srv, dispatcher = UnconfinedTestDispatcher(), reader = reader)
+    private fun component(): InstallUpgradeTrackerComponent {
+        return InstallUpgradeTrackerComponent(srv = srv, dispatcher = UnconfinedTestDispatcher(), reader = reader)
+    }
 
     private suspend fun launchApp(attribution: Boolean = true) {
         component().start(
