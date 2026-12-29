@@ -9,6 +9,12 @@ Only `v2.0.1` is tagged in this repository's history, so entries below it do not
 invent them, the `2.0.1` section records what the tag contains and nothing more. Everything since is
 under Unreleased.
 
+## [9.0.2] - 2026-12-29
+
+### Fixed
+
+- `androidx.test:core-ktx`, a test library, is no longer a runtime dependency of the published SDK. Apps stop receiving `androidx.test:core-ktx`, `androidx.test:core`, `androidx.test:monitor` and `androidx.concurrent:concurrent-futures-ktx` through it. No API change.
+
 ## [9.0.1] - 2026-12-13
 
 No functional change since 9.0.0, which was never published; 9.0.1 is the first published version of the 9.x line and contains everything listed under 9.0.0.
