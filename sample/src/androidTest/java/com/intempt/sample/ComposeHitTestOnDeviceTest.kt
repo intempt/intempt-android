@@ -78,8 +78,8 @@ class ComposeHitTestOnDeviceTest {
             }
             assertNotNull("the tagged node was never laid out", bounds)
 
-            // Layout is not focus: a tap before the window has input focus lands on the window beneath,
-            // which another uid may own (the test APK's BootstrapActivity), and Android rejects it.
+            // Layout is not focus: a tap before the window has input focus lands on whatever window is beneath,
+            // and Android rejects it when another uid owns that window.
             var focused = false
             val focusDeadline = SystemClock.uptimeMillis() + TIMEOUT_MS
             while (!focused && SystemClock.uptimeMillis() < focusDeadline) {
