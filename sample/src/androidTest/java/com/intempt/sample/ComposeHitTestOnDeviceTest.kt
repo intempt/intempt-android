@@ -93,8 +93,9 @@ class ComposeHitTestOnDeviceTest {
 
             // Re-tap while polling: the queue row is deleted as soon as delivery confirms it, so
             // a single tap can be queued, sent and gone inside one poll interval.
+            val tapDeadline = SystemClock.uptimeMillis() + TIMEOUT_MS
             var hits = emptyList<JSONObject>()
-            while (hits.isEmpty() && SystemClock.uptimeMillis() < deadline) {
+            while (hits.isEmpty() && SystemClock.uptimeMillis() < tapDeadline) {
                 tapCentreOf(bounds!!)
                 SystemClock.sleep(POLL_MS)
                 hits = touchEventsTargeting(ComposeDemoActivity.CTA_TAG)
