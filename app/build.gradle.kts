@@ -407,30 +407,8 @@ dependencies {
 
 // Anything on releaseRuntimeClasspath is written into the published pom, so a test library
 // declared as implementation reaches every consumer: androidx.test:core-ktx did so in 9.0.1.
-// The check reads the resolved classpath, the same source the pom is generated from.
-val verifyReleaseRuntimeHasNoTestLibs by tasks.registering {
-    description = "Fails if the release runtime classpath contains a test library."
-    group = "verification"
-    val releaseRuntime = configurations.named("releaseRuntimeClasspath")
-
-    doLast {
-        val testGroups =
-            Regex("""androidx\.test(\..*)?|junit|org\.junit(\..*)?|org\.mockito(\..*)?|org\.robolectric(\..*)?""")
-        val offenders =
-            releaseRuntime.get().incoming.resolutionResult.allComponents
-                .mapNotNull { it.moduleVersion }
-                .filter { testGroups.matches(it.group) }
-                .map { "${it.group}:${it.name}:${it.version}" }
-                .distinct()
-                .sorted()
-        check(offenders.isEmpty()) {
-            "Test libraries on releaseRuntimeClasspath, which the published pom would carry:\n  " +
-                offenders.joinToString("\n  ") +
-                "\nDeclare them as testImplementation or androidTestImplementation instead."
-        }
-        logger.lifecycle("verifyReleaseRuntimeHasNoTestLibs: no test library on releaseRuntimeClasspath.")
-    }
-}
+// The guard is shared with :push; the definition lives in gradle/verify-release-runtime.gradle.kts.
+apply(from = rootProject.file("gradle/verify-release-runtime.gradle.kts"))
 
 mavenPublishing {
     coordinates(

@@ -191,6 +191,9 @@ jobs:
       - name: Release runtime classpath carries no test library
         run: ./gradlew :app:verifyReleaseRuntimeHasNoTestLibs --stacktrace
 
+      - name: Push release runtime classpath carries no test library
+        run: ./gradlew :push:verifyReleaseRuntimeHasNoTestLibs --stacktrace
+
   unit-tests:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     name: Unit tests

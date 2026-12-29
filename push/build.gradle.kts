@@ -89,6 +89,8 @@ dependencies {
     testImplementation(libs.androidx.core.test)
 }
 
+apply(from = rootProject.file("gradle/verify-release-runtime.gradle.kts"))
+
 mavenPublishing {
     coordinates(
         groupId = project.findProperty("GROUP") as String,
