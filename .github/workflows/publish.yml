@@ -107,6 +107,14 @@ jobs:
           fi
           echo "CHANGELOG.md documents ${RELEASE_VERSION}."
 
+      # Before any publish step: a test library on either release runtime classpath would be
+      # written into the pom that is about to be uploaded. Separate invocations, as for the publish.
+      - name: Release runtime classpaths carry no test library
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:verifyReleaseRuntimeHasNoTestLibs --stacktrace
+          ./gradlew :push:verifyReleaseRuntimeHasNoTestLibs --stacktrace
+
       # Two artifacts publish from this repo (:app -> intempt-android, :push -> intempt-push),
       # both applying com.vanniktech.maven.publish. Configuring both in the SAME Gradle invocation
       # fails: `Cannot set the value of task ':push:createStagingRepository' property 'buildService'

@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -77,10 +78,24 @@ class ComposeHitTestOnDeviceTest {
             }
             assertNotNull("the tagged node was never laid out", bounds)
 
+            // Layout is not focus: a tap before the window has input focus lands on whatever window is beneath,
+            // and Android rejects it when another uid owns that window.
+            var focused = false
+            val focusDeadline = SystemClock.uptimeMillis() + TIMEOUT_MS
+            while (!focused && SystemClock.uptimeMillis() < focusDeadline) {
+                scenario.onActivity { focused = it.window.decorView.hasWindowFocus() }
+                if (!focused) SystemClock.sleep(POLL_MS)
+            }
+            assertTrue(
+                "ComposeDemoActivity's window had no focus within $TIMEOUT_MS ms; a tap would reach another window",
+                focused,
+            )
+
             // Re-tap while polling: the queue row is deleted as soon as delivery confirms it, so
             // a single tap can be queued, sent and gone inside one poll interval.
+            val tapDeadline = SystemClock.uptimeMillis() + TIMEOUT_MS
             var hits = emptyList<JSONObject>()
-            while (hits.isEmpty() && SystemClock.uptimeMillis() < deadline) {
+            while (hits.isEmpty() && SystemClock.uptimeMillis() < tapDeadline) {
                 tapCentreOf(bounds!!)
                 SystemClock.sleep(POLL_MS)
                 hits = touchEventsTargeting(ComposeDemoActivity.CTA_TAG)

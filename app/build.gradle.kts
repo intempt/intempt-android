@@ -348,7 +348,7 @@ dependencies {
 
     implementation(libs.dagger)
     implementation(libs.androidx.lifecycle.process)
-    implementation(libs.core.ktx)
+    testImplementation(libs.core.ktx)
     kapt(libs.dagger.compiler)
     implementation(kotlin("reflect"))
     implementation(libs.ktor.client.core)
@@ -404,6 +404,11 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.logback.classic)
 }
+
+// Anything on releaseRuntimeClasspath is written into the published pom, so a test library
+// declared as implementation reaches every consumer: androidx.test:core-ktx did so in 9.0.1.
+// The guard is shared with :push; the definition lives in gradle/verify-release-runtime.gradle.kts.
+apply(from = rootProject.file("gradle/verify-release-runtime.gradle.kts"))
 
 mavenPublishing {
     coordinates(
